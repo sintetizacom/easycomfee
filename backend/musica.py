@@ -34,7 +34,7 @@ MODELOS = {
     "pika-music": {"rotulo": "Pika Music (API)", "letra": True, "maximo": 360, "api": True,
                    "nos": ["PikaMusicNode"], "pesos": {}},
     # YuE2 pelo modelo pronto "1 . YuE2 . Song" do Plenio (v1.0.2), no SEGUNDO
-    # motor (v0.41, onde o Plenio esta instalado): o Gemma 4 escreve titulo,
+    # motor (v0.46, onde o Plenio esta instalado): o Gemma 4 escreve titulo,
     # estilo e letra, o YuE2 planeja a partitura e canta, o Plenio masteriza a
     # -14 LUFS e exporta (FLAC, PDF da partitura, registro .plenio.json).
     # MEDIDO em 20/10/2026: 1:27 de musica em 104 s. Licenca do YuE2: CC
@@ -173,7 +173,7 @@ async def _catalogo_plenio(ident):
     base = {"id": ident, "rotulo": cfg["rotulo"], "letra": cfg["letra"], "maximo": cfg["maximo"],
             "plenio": True, "estilos": [], "cover": bool(cfg.get("cover")), "ordem": cfg["ordem"]}
     if not motor_flux3.instalado():
-        return base | {"disponivel": False, "motivo": "The second engine (ComfyUI v0.41) is not installed.", "pesos": {}}
+        return base | {"disponivel": False, "motivo": "The second engine (ComfyUI v0.46) is not installed.", "pesos": {}}
     try:
         info = await comfy.info_nos(comfy.BASE_FLUX3)
     except Exception as e:

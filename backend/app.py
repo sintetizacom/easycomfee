@@ -4412,7 +4412,7 @@ async def modelos_musica():
 
 # Ponte para as rotas do Plenio (segundo motor): o editor da Song Sheet,
 # embutido na aba Musica, valida a partitura, importa/exporta MIDI etc.
-# chamando /plenio/... — aqui, /api/plenio/... repassado ao v0.41.
+# chamando /plenio/... — aqui, /api/plenio/... repassado ao segundo motor (v0.46).
 @app.api_route("/api/plenio/{caminho:path}", methods=["GET", "POST"])
 async def ponte_plenio(caminho: str, request: Request):
     # So rotas do proprio Plenio: ".." (mesmo vindo como %2F..) sairia do

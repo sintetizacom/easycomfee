@@ -469,7 +469,7 @@ async def acompanhar(ao_evento, base: str | None = None):
     """Escuta o WebSocket do motor e repassa cada evento para `ao_evento`.
 
     Reconecta sozinho: o ComfyUI pode ser reiniciado sem derrubar o app.
-    `base`: um segundo motor local (o v0.41 do LTX, YuE2 e Flux 3). Sem esta escuta
+    `base`: um segundo motor local (o v0.46 do LTX, YuE2 e Flux 3). Sem esta escuta
     o painel nunca soube a etapa nem os passos do que roda nele (02/11/2026).
     """
     ws_base = base.replace("http", "ws", 1).rstrip("/") + "/ws" if base else None

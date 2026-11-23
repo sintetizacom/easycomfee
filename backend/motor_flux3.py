@@ -1,4 +1,4 @@
-"""Segundo motor: ComfyUI v0.41.1 na porta 8189, so para o Flux 3 Image Klein.
+"""Segundo motor: ComfyUI v0.46.2 na porta 8189, so para o Flux 3 Image Klein.
 
 O motor do app (v0.37, porta 8188) nao conhece o Flux 3, e migrar o app
 inteiro exigiria revalidar todos os nos personalizados. Os dois dividem a
@@ -51,7 +51,7 @@ async def garantir(limite: float = 180) -> None:
     if UNICO:
         return
     if not instalado():
-        raise RuntimeError("O motor do Flux 3 (ComfyUI v0.41) não está instalado.")
+        raise RuntimeError("O motor do Flux 3 (ComfyUI v0.46) não está instalado.")
     # A VRAM do principal vai para o Flux 3. Se ele estiver fora do ar, nao
     # ha o que liberar.
     token = comfy.MOTOR.set(comfy.BASE_PRINCIPAL)

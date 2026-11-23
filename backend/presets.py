@@ -118,7 +118,7 @@ SIMPLE = {
         "zero_negative": False,
         "segundos_estimados": 54,
     },
-    # Roda no SEGUNDO motor (ComfyUI v0.41, porta 8189): o v0.37 do app nao
+    # Roda no SEGUNDO motor (ComfyUI v0.46, porta 8189): o v0.37 do app nao
     # conhece o Flux 3. Checkpoint completo em BF16, nao o destilado: medido em
     # 15/10/2026, edicao com 2 referencias em 91 s e pico de 14,5 GiB.
     "flux3": {
@@ -3036,7 +3036,7 @@ if _repetidos:
 MAX_PIXELS_VIDEO_LOCAL = 1_100_000
 
 
-# Modos que rodam no segundo motor (ComfyUI v0.41.1, porta 8189).
+# Modos que rodam no segundo motor (ComfyUI v0.46.2, porta 8189).
 MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2edit",
                        "ph3image", "ph3edit", "h3image", "h3imageedit"}
 
@@ -3093,12 +3093,12 @@ def usa_motor_flux3(p) -> bool:
             or (p.modelo == "musica" and getattr(p, "modelo_musica", "") in ("yue2", "yue2-cover"))
             or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RTX)
             or (p.modelo == "separar" and getattr(p, "modo_separar", "") == "plenio")
-            # MiniMax H3 local: so cabe com a VRAM dinamica do motor v0.41 (guia de 03/11/2026).
+            # MiniMax H3 local: so cabe com a VRAM dinamica do segundo motor (guia de 03/11/2026, no v0.41; hoje v0.46).
             or (p.modelo == "video" and getattr(p, "modelo_video", "") == "minimax"))
 
 
 # LTX 2.5 Creative Lab (Lightricks): IC-LoRAs de video->video, no segundo
-# motor (precisam dos nos ComfyUI-LTXVideo, so instalados na v0.41). Uma etapa,
+# motor (precisam dos nos ComfyUI-LTXVideo, so instalados no segundo motor). Uma etapa,
 # destilado, 8 passos, como o exemplo LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.
 # MEDIDO em 17/10/2026 num video de 5 s em 960x544: 67 a 93 s, pico de 14,8 a
 # 15,6 GiB. Em dB todos PIORAM contra o original (inventam detalhe que nao

@@ -327,7 +327,7 @@ def desligar() -> None:
 
 
 def desligar_segundo(porta: int | None) -> None:
-    """Fecha o segundo motor (v0.41, LTX e Flux 3), que sobe sob demanda."""
+    """Fecha o segundo motor (v0.46, LTX e Flux 3), que sobe sob demanda."""
     if porta:
         _powershell(f"""
 Get-CimInstance Win32_Process |
