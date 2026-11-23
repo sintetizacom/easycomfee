@@ -68,7 +68,15 @@ async def mapa_local() -> dict[str, str]:
     mapa = {}
     for a in arquivos:
         nomes = listas.get(a["pasta"], [])
-        if _norm(relativo(a)) in {_norm(n) for n in nomes}:
+        rel = relativo(a)
+        if rel in {n.replace("\\", "/") for n in nomes}:
+            continue
+        # O ComfyUI compara o nome com diferenca de caixa. No Windows a pasta "Minimax" e a
+        # "minimax" sao a mesma, entao o instalador pode gravar em uma e o catalogo dizer
+        # outra: o grafo tem de pedir a grafia que o motor lista (medido em 23/11/2026).
+        so_caixa = next((n for n in nomes if _norm(n) == _norm(rel)), None)
+        if so_caixa:
+            mapa[_norm(rel)] = so_caixa
             continue
         achado = achar_em_outro_lugar(a, nomes)
         if achado:
