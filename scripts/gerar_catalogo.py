@@ -54,6 +54,8 @@ REQ = {
     "fibo2": {"vram_min": 16, "vram_rec": 16, "ram_min": 32, "medido": M16 + " Peak 15.1 GB at 1024x1024."},
     "ph3image": {"vram_min": 16, "vram_rec": 16, "ram_min": 32,
                  "medido": "Not measured: estimated from the file sizes (the 19.5 GB model needs dynamic VRAM, like MiniMax H3 video)."},
+    "minimax_h3_image": {"vram_min": 16, "vram_rec": 16, "ram_min": 48,
+                         "medido": "Not measured: estimated from the file sizes (21 GB model + 27 GB text encoder, dynamic VRAM like MiniMax H3 video)."},
     "flux2_klein": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "qwen21":{"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "qwen_edit": {"vram_min": 16, "vram_rec": 24, "ram_min": 48, "medido": M16 + " The 20.5 GB model spills into system RAM.",
@@ -235,6 +237,17 @@ pacote("ph3image", "p-h3-image (Pruna)", "imagem",
     ("text_encoders", "PH3/p-h3-image_text_encoder_int8_convrot.safetensors", PH3, "text_encoders/p-h3-image_text_encoder_int8_convrot.safetensors", False, "Text encoder (int8)"),
     ("text_encoders", "PH3/p-h3-image_prompt_upsampler_w4a8.safetensors", PH3, "text_encoders/p-h3-image_prompt_upsampler_w4a8.safetensors", False, "Prompt upsampler (w4a8)"),
     ("vae", "PH3/p-h3-image_vae_int8_convrot.safetensors", PH3, "vae/p-h3-image_vae_int8_convrot.safetensors", False, "VAE (int8)"),
+])
+
+MHI = "Comfy-Org/MiniMax-H3-Image"
+pacote("minimax_h3_image", "MiniMax H3 Image", "imagem",
+       "Open-weight MiniMax H3 Image: text to image and instruction editing with references, best between 4 and 16 MP. Needs ComfyUI 0.46 or newer.",
+       16, ["image MiniMax H3", "edit with an instruction (MiniMax H3 Image)"], [
+    ("diffusion_models", "Minimax/minimax_h3_image_pruned_int8_convrot.safetensors", MHI, "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", False, "MiniMax H3 Image (int8)"),
+    ("text_encoders", "Minimax/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "Comfy-Org/MiniMax-H3", "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", False, "Qwen3-VL 32B (int8)"),
+    # Reescreve a instrucao no modo de edicao; o mesmo arquivo do pacote MOSS-Image.
+    ("text_encoders", "Qwen/qwen3.5_9b_w4a8_gptq.safetensors", "Comfy-Org/Qwen3.5", "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", False, "Qwen3.5 9B (prompt rewriting)"),
+    ("vae", "Minimax/minimax_h3_image_vae_fp16.safetensors", MHI, "vae/minimax_h3_image_vae_fp16.safetensors", False, "Image VAE (fp16)"),
 ])
 
 pacote("flux2_klein", "FLUX 2 Klein 9B", "imagem",

@@ -987,6 +987,78 @@
    ]
   },
   {
+   "id": "minimax_h3_image",
+   "nome": "MiniMax H3 Image",
+   "tipo": "imagem",
+   "descricao": "Open-weight MiniMax H3 Image: text to image and instruction editing with references, best between 4 and 16 MP. Needs ComfyUI 0.46 or newer.",
+   "vram_min_gb": 16,
+   "modos": [
+    "image MiniMax H3",
+    "edit with an instruction (MiniMax H3 Image)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 16,
+    "ram_min": 48,
+    "medido": "Not measured: estimated from the file sizes (21 GB model + 27 GB text encoder, dynamic VRAM like MiniMax H3 video)."
+   },
+   "licenca": {
+    "nome": "apache-2.0, other",
+    "url": "https://huggingface.co/Comfy-Org/MiniMax-H3-Image"
+   },
+   "arquivos": [
+    {
+     "arquivo": "minimax_h3_image_pruned_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3-Image",
+     "caminho": "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "MiniMax H3 Image (int8)",
+     "tamanho": 20979314802,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3",
+     "caminho": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3-VL 32B (int8)",
+     "tamanho": 27141342152,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "qwen3.5_9b_w4a8_gptq.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Qwen",
+     "repo": "Comfy-Org/Qwen3.5",
+     "caminho": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3.5 9B (prompt rewriting)",
+     "tamanho": 7343591088,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "minimax_h3_image_vae_fp16.safetensors",
+     "pasta": "vae",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3-Image",
+     "caminho": "vae/minimax_h3_image_vae_fp16.safetensors",
+     "opcional": false,
+     "rotulo": "Image VAE (fp16)",
+     "tamanho": 1168505312,
+     "licenca": "other",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
    "id": "flux2_klein",
    "nome": "FLUX 2 Klein 9B",
    "tipo": "imagem",

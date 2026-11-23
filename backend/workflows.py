@@ -30,6 +30,12 @@ def gerar_simples(modelo, prompt, negativo, seed, largura, altura,
         if referencias:
             raise ValueError("Este gerador não aceita referência de personagem.")
         return _grafo_ph3(p, prompt, seed, prefixo, largura=largura, altura=altura)
+    if p.get("encoder") == "h3image":
+        if lote > 1:
+            raise ValueError("MiniMax H3 Image gera uma imagem por vez")
+        if referencias:
+            raise ValueError("Este gerador não aceita referência de personagem.")
+        return _grafo_h3image(p, prompt, seed, prefixo, largura=largura, altura=altura)
     if "escala" in p:
         largura, altura = (max(256, round(v * p["escala"] / 8) * 8) for v in (largura, altura))
     if "checkpoint" in p:
@@ -3418,6 +3424,80 @@ def _grafo_ph3(p, prompt, seed, prefixo, largura=0, altura=0, ref=None, dims_ref
     g["salva"] = {"class_type": "SaveImage",
                   "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}}
     return g
+
+
+def _prompt_h3image(nome):
+    """Texto dos prompts do LLM do MiniMax H3 Image (copiados do template oficial)."""
+    import pathlib
+    arquivo = pathlib.Path(__file__).parent / "prompts_h3_image" / nome
+    return arquivo.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _grafo_h3image(p, prompt, seed, prefixo, largura=0, altura=0, refs=None):
+    """MiniMax H3 Image (pesos abertos, ComfyUI 0.46+), como os templates oficiais
+    image_minimax_h3_image_t2i e image_minimax_h3_image_edit.
+
+    Sem `refs`: o canvas vem da proporcao de largura x altura, com `megapixels` de area, e o
+    prompt entra como esta (o template deixa a reescrita desligada).
+    Com `refs` (nomes na pasta de entrada): a imagem 1 vai a `megapixels` e depois a multiplo
+    de 32, a saida tem a forma dela, e o Qwen3.5 9B reescreve a instrucao olhando as imagens."""
+    g = {
+        "unet": {"class_type": "UNETLoader",
+                 "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": "minimax", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+    }
+    cond = {"clip": ["clip", 0], "vae": ["vae", 0]}
+    if refs:
+        for i, nome in enumerate(refs):
+            g[f"ref{i}"] = {"class_type": "LoadImage", "inputs": {"image": nome}}
+        # So a imagem 1 e reescalada; as outras entram como estao (como no template).
+        g["esc_mp"] = {"class_type": "ResizeImageMaskNode",
+                       "inputs": {"input": ["ref0", 0], "resize_type": "scale total pixels",
+                                  "resize_type.megapixels": p["megapixels"], "scale_method": "area"}}
+        g["esc_m"] = {"class_type": "ResizeImageMaskNode",
+                      "inputs": {"input": ["esc_mp", 0], "resize_type": "scale to multiple",
+                                 "resize_type.multiple": 32, "scale_method": "area"}}
+        g["medida"] = {"class_type": "GetImageSize", "inputs": {"image": ["esc_m", 0]}}
+        imagens = [["esc_m", 0]] + [[f"ref{i}", 0] for i in range(1, len(refs))]
+        g["clip_llm"] = {"class_type": "CLIPLoader",
+                         "inputs": {"clip_name": win(p["llm"]), "type": "minimax", "device": "default"}}
+        g["molde"] = {"class_type": "StringReplace",
+                      "inputs": {"string": _prompt_h3image("edicao_molde.txt"),
+                                 "find": "{input text}", "replace": prompt}}
+        texto = {"clip": ["clip_llm", 0], "prompt": ["molde", 0],
+                 "system_prompt": _prompt_h3image("edicao_sistema.txt"),
+                 "max_length": 8196, "sampling_mode": "on", "sampling_mode.temperature": 1.0,
+                 "sampling_mode.top_k": 20, "sampling_mode.top_p": 0.95, "sampling_mode.min_p": 0.0,
+                 "sampling_mode.repetition_penalty": 1.0, "sampling_mode.presence_penalty": 0.0,
+                 "sampling_mode.seed": seed, "thinking": True, "use_default_template": True, "mtp": "auto"}
+        for i, img in enumerate(imagens):
+            texto[f"images.image{i + 1}"] = img
+            cond[f"images.image_{i + 1}"] = img
+        g["texto"] = {"class_type": "TextGenerateV2", "inputs": texto}
+        g["legenda"] = {"class_type": "JsonExtractString",
+                        "inputs": {"json_string": ["texto", 0], "key": "expanded_caption"}}
+        cond.update({"prompt": ["legenda", 0], "width": ["medida", 0], "height": ["medida", 1]})
+    else:
+        w, h = _ph3_canvas(f"{largura}x{altura}", p["megapixels"])
+        cond.update({"prompt": prompt, "width": w, "height": h})
+    g["cond"] = {"class_type": "MiniMaxH3ImageConditioning", "inputs": cond}
+    g["neg"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["cond", 0]}}
+    g["amostra"] = {"class_type": "KSampler",
+                    "inputs": {"model": ["unet", 0], "positive": ["cond", 0], "negative": ["neg", 0],
+                               "latent_image": ["cond", 1], "seed": seed, "steps": p["steps"],
+                               "cfg": p["cfg"], "sampler_name": p["sampler"], "scheduler": "simple",
+                               "denoise": 1.0}}
+    g["decodifica"] = {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}}
+    g["salva"] = {"class_type": "SaveImage",
+                  "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}}
+    return g
+
+
+def editar_h3image(prompt, refs, seed, prefixo="saida"):
+    """MiniMax H3 Image Edit: `refs` sao as imagens na pasta de entrada (a primeira e a editada)."""
+    return _grafo_h3image(EDICAO["h3imageedit"], prompt, seed, prefixo, refs=list(refs))
 
 
 def editar_ph3(prompt, ref, dims_ref, seed, prefixo="saida"):

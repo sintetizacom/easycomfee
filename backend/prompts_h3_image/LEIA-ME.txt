@@ -1,0 +1,5 @@
+Prompts do LLM que reescreve a instrucao de edicao do MiniMax H3 Image.
+Copiados do template oficial do ComfyUI image_minimax_h3_image_edit:
+- edicao_sistema.txt: o prompt de sistema do Generate Text.
+- edicao_molde.txt: o texto que leva a instrucao do usuario no lugar de "{input text}".
+Nao reescreva: o modelo foi treinado com este formato (um JSON com expanded_caption).

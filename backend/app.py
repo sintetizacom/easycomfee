@@ -1718,6 +1718,8 @@ async def _montar(tarefa: Tarefa):
                 extra=p.prompt.strip(), seed=seed, prefixo=prefixo,
                 previa=p.previa_angulo)
 
+        if p.modelo == "h3imageedit":
+            return workflows.editar_h3image(p.prompt, refs, seed, prefixo=prefixo)
         if p.modelo == "ph3edit":
             # O resultado tem a forma da imagem enviada: o grafo precisa do tamanho dela.
             larg_ref, alt_ref = await comfy.dimensoes_imagem(refs[0], "", "input")

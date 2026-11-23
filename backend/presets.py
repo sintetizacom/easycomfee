@@ -201,6 +201,30 @@ SIMPLE = {
         "zero_negative": True,
         "segundos_estimados": 150,
     },
+    # MiniMax H3 Image (o modelo dedicado de imagem, pesos abertos): ComfyUI >= 0.46 (no
+    # MiniMaxH3ImageConditioning). Traduzido do template oficial image_minimax_h3_image_t2i.
+    # O modelo "nao vai bem em baixa resolucao": faixa util de 4 a 20 MP, melhor perto de 16 MP;
+    # o template parte de 4 MP (2048x2048 em 1:1), por isso "megapixels" = 4. Suba se a placa
+    # aguentar. O template deixa a reescrita do prompt DESLIGADA no texto para imagem (o app
+    # ja tem o proprio "expandir prompt"); na edicao ela e ligada. 6 passos, CFG 1.
+    # segundos_estimados: ainda NAO medido nesta maquina.
+    "h3image": {
+        "rotulo": "MiniMax H3 Image",
+        "descricao": "O modelo de imagem do MiniMax H3, aberto. Melhor entre 4 e 16 MP. Exige ComfyUI 0.46.",
+        "unet": "Minimax/minimax_h3_image_pruned_int8_convrot.safetensors",
+        "clip": "Minimax/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "llm": "Qwen/qwen3.5_9b_w4a8_gptq.safetensors",
+        "clip_type": "minimax",
+        "vae": "Minimax/minimax_h3_image_vae_fp16.safetensors",
+        "encoder": "h3image",
+        "megapixels": 4.0,
+        "steps": 6,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "zero_negative": True,
+        "segundos_estimados": 120,
+    },
     "zimage": {
         "rotulo": "Z-Image Turbo",
         "descricao": "Rascunho rápido. Aceita ControlNet.",
@@ -674,6 +698,27 @@ EDICAO = {
         "max_referencias": 1,
         "segundos_estimados": 25,
         "dica": "Diga o que muda e o que fica: \"change the background to snow, keep the character\".",
+    },
+    # MiniMax H3 Image, edicao: template oficial image_minimax_h3_image_edit. A imagem 1 e
+    # levada a 4 MP (o modelo vai mal em baixa resolucao) e a saida tem a forma dela; o LLM
+    # Qwen3.5 9B reescreve a instrucao antes. As outras imagens servem de referencia
+    # (<Picture 2>, ...). Prompts em backend/prompts_h3_image.
+    "h3imageedit": {
+        "grupo": "instrucao",
+        "rotulo": "MiniMax H3 Image",
+        "descricao": "Edita a imagem pela instrução e aceita referências. Exige ComfyUI 0.46.",
+        "unet": "Minimax/minimax_h3_image_pruned_int8_convrot.safetensors",
+        "clip": "Minimax/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "llm": "Qwen/qwen3.5_9b_w4a8_gptq.safetensors",
+        "vae": "Minimax/minimax_h3_image_vae_fp16.safetensors",
+        "megapixels": 4.0,
+        "steps": 6,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "min_referencias": 1,
+        "max_referencias": 3,
+        "segundos_estimados": 150,
+        "dica": "Cite as imagens como <Picture 1>, <Picture 2>: \"replace the taxi in <Picture 1> with the truck from <Picture 2>\".",
     },
     # Template oficial image_p_h3_image_edit. O resultado tem a forma da imagem enviada
     # (reduzida so se passar de "megapixels"). Uma imagem: o template nao usa mais.
@@ -1697,7 +1742,7 @@ MOTOR_DO_MODO = {
     "kroma": "kroma", "kroma_foto": "kroma_foto",
     "flux3": "flux3", "flux3ref": "flux3",
     "moss": "moss", "mossedit": "moss", "fibo2": "fibo2", "fibo2edit": "fibo2",
-    "ph3image": "ph3", "ph3edit": "ph3",
+    "ph3image": "ph3", "ph3edit": "ph3", "h3image": "h3image", "h3imageedit": "h3image",
     "ideogram": "ideogram",
     "trocar": "klein", "personagem": "klein",
     "instrucao": "mage", "qwen": "qwen", "luzref": "qwen",
@@ -1911,13 +1956,13 @@ NUVEM.update({
     # "auto" fica de fora das proporcoes: com ele o MiniMax escolhe sozinho e o
     # app perderia o controle do formato. Lido do codigo do no em 23/11/2026;
     # ainda nao gerado de verdade.
-    "minimaxh3img": _api("MiniMax H3 Image", "MiniMax. Text to image, or edit and combine up to 16 references.",
+    "minimaxh3img": _api("MiniMax H3 Image (API)", "MiniMax, hosted. Text to image, or edit and combine up to 16 references.",
                          "MinimaxH3ImageNode",
                          campos={"model": "MiniMax-H3-Image", "enhance_prompt": True},
                          prompt="prompt", seed="seed",
                          formato=("ar", "size.aspect_ratio", _AR_MINIMAX_H3),
                          nivel=("size", ["2K", "4K"]), refs=("autogrow", "images", 16)),
-    "minimaxh3imghs": _api("MiniMax H3 Image Highspeed", "MiniMax. The faster H3 Image, about twice the price per pixel.",
+    "minimaxh3imghs": _api("MiniMax H3 Image Highspeed (API)", "MiniMax, hosted. The faster H3 Image, about twice the price per pixel.",
                            "MinimaxH3ImageNode",
                            campos={"model": "MiniMax-H3-Image-Highspeed", "enhance_prompt": True},
                            prompt="prompt", seed="seed",
@@ -2993,7 +3038,7 @@ MAX_PIXELS_VIDEO_LOCAL = 1_100_000
 
 # Modos que rodam no segundo motor (ComfyUI v0.41.1, porta 8189).
 MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2edit",
-                       "ph3image", "ph3edit"}
+                       "ph3image", "ph3edit", "h3image", "h3imageedit"}
 
 # Nos RTX da NVIDIA (ComfyUI_Nvidia_VFX_Nodes), so no segundo motor. Nao sao
 # generativos: nao inventam detalhe. MEDIDO em 16/10/2026 num video do LTX 2.3
@@ -3308,7 +3353,7 @@ def tamanho_maquete(largura: int, altura: int, lado: int = 576) -> tuple[int, in
 # O usuario escreve sempre @imagem1, @imagem2...; o app traduz para o rotulo
 # do modelo antes de enviar.
 _ROTULO_DE_REFERENCIA = {"qwen": "Picture {}", "mage": "Image {}", "qwen21edit": "<image{}>",
-                         "ph3edit": "<Picture {}>"}
+                         "ph3edit": "<Picture {}>", "h3imageedit": "<Picture {}>"}
 
 
 def traduzir_referencias(texto: str, modo: str, metodo: str = "") -> str:
