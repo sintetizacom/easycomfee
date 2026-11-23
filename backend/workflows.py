@@ -24,6 +24,12 @@ def gerar_simples(modelo, prompt, negativo, seed, largura, altura,
                   referencias=None, forca_referencia=1.0, posicoes=None, forca_imagem=0.6):
     """Pipeline padrao: Krea 2, Flux 2 Klein, Z-Image ou Mage."""
     p = SIMPLE[modelo]
+    if p.get("encoder") == "ph3":
+        if lote > 1:
+            raise ValueError("p-h3-image gera uma imagem por vez")
+        if referencias:
+            raise ValueError("Este gerador não aceita referência de personagem.")
+        return _grafo_ph3(p, prompt, seed, prefixo, largura=largura, altura=altura)
     if "escala" in p:
         largura, altura = (max(256, round(v * p["escala"] / 8) * 8) for v in (largura, altura))
     if "checkpoint" in p:
@@ -3334,6 +3340,89 @@ def editar_fibo(prompt, negativo, ref, seed, steps=4, cfg=1.0, prefixo="saida"):
         "salva": {"class_type": "SaveImage",
                   "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}},
     }
+
+
+# p-h3-image: amostragem destilada de 8 passos (ManualSigmas + er_sde, CFG 1). Mais
+# passos nao ajudam, segundo o template oficial; por isso steps/cfg do pedido nao entram.
+_PH3_SIGMAS = "1.0, 0.984753, 0.967905, 0.951688, 0.925372, 0.881923, 0.810083, 0.528718, 0.0"
+# O pedido ao modelo traz "Aspect ratio: X" e tem de bater com o canvas.
+_PH3_PROPORCOES = ["1:1", "4:3", "3:2", "16:9", "21:9", "3:4", "2:3", "9:16", "9:21"]
+_PH3_MULTIPLO = 32
+
+
+def _ph3_canvas(proporcao, megapixels):
+    """(largura, altura) com a area de `megapixels` (1 MP = 1024*1024) e lados multiplos de 32,
+    como o Resolution Selector do template (8 MP em 4:3 da 3360x2496)."""
+    area = megapixels * 1024 * 1024
+    r = _razao(proporcao) or 1.0
+    lado = lambda v: max(_PH3_MULTIPLO, int(v / _PH3_MULTIPLO + 0.5) * _PH3_MULTIPLO)
+    return lado((area * r) ** 0.5), lado((area / r) ** 0.5)
+
+
+def _grafo_ph3(p, prompt, seed, prefixo, largura=0, altura=0, ref=None, dims_ref=None):
+    """p-h3-image (Pruna), texto para imagem ou edicao, como os templates oficiais
+    image_p_h3_t2i e image_p_h3_image_edit.
+
+    Sem `ref`: o canvas vem da proporcao de largura x altura, com `megapixels` de area.
+    Com `ref` (nome na pasta de entrada) e `dims_ref` (largura, altura dela): o resultado
+    tem a forma da imagem, reduzida so se passar de `megapixels`."""
+    prop = _mais_proxima(_PH3_PROPORCOES, f"{dims_ref[0]}x{dims_ref[1]}" if ref else f"{largura}x{altura}")
+    g = {
+        "unet": {"class_type": "UNETLoader",
+                 "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "lora_ph3": {"class_type": "LoraLoaderModelOnly",
+                     "inputs": {"model": ["unet", 0], "lora_name": win(p["lora"]), "strength_model": 1.0}},
+        # O modelo exige o shift em 1.0/1.0 (descricao do proprio no).
+        "shift": {"class_type": "MiniMaxH3SigmaShift",
+                  "inputs": {"model": ["lora_ph3", 0], "shift_video": 1.0, "shift_audio": 1.0}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": "minimax", "device": "default"}},
+        "clip_up": {"class_type": "CLIPLoader",
+                    "inputs": {"clip_name": win(p["upsampler"]), "type": "minimax", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+    }
+    texto = {"clip": ["clip_up", 0], "prompt": f"Aspect ratio: {prop}\nRequest: {prompt}",
+             "max_length": 1536, "sampling_mode": "off", "thinking": True,
+             "use_default_template": True, "mtp": "auto"}
+    cond = {"clip": ["clip", 0], "vae": ["vae", 0], "prompt": ["texto", 0]}
+    if ref:
+        g["ref"] = {"class_type": "LoadImage", "inputs": {"image": ref}}
+        origem = ["ref", 0]
+        w, h = dims_ref
+        area = p["megapixels"] * 1024 * 1024
+        if w * h > area:
+            g["escala"] = {"class_type": "ImageScaleToTotalPixels",
+                           "inputs": {"image": ["ref", 0], "upscale_method": "lanczos",
+                                      "megapixels": p["megapixels"], "resolution_steps": _PH3_MULTIPLO}}
+            origem = ["escala", 0]
+            f = (area / (w * h)) ** 0.5
+            w, h = w * f, h * f
+        # O latente do no usa lado // 16: o tamanho tem de cair na grade de 32.
+        lado = lambda v: max(_PH3_MULTIPLO, round(v / _PH3_MULTIPLO) * _PH3_MULTIPLO)
+        texto["images.image1"] = origem
+        cond.update({"images.image_1": origem, "width": lado(w), "height": lado(h)})
+    else:
+        w, h = _ph3_canvas(prop, p["megapixels"])
+        cond.update({"width": w, "height": h})
+    g["texto"] = {"class_type": "TextGenerateV2", "inputs": texto}
+    g["cond"] = {"class_type": "PH3ImageConditioning", "inputs": cond}
+    g["guia"] = {"class_type": "BasicGuider",
+                 "inputs": {"model": ["shift", 0], "conditioning": ["cond", 0]}}
+    g["amostrador"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": p["sampler"]}}
+    g["ruido"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
+    g["sigmas"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": _PH3_SIGMAS}}
+    g["amostra"] = {"class_type": "SamplerCustomAdvanced",
+                    "inputs": {"noise": ["ruido", 0], "guider": ["guia", 0], "sampler": ["amostrador", 0],
+                               "sigmas": ["sigmas", 0], "latent_image": ["cond", 1]}}
+    g["decodifica"] = {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}}
+    g["salva"] = {"class_type": "SaveImage",
+                  "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}}
+    return g
+
+
+def editar_ph3(prompt, ref, dims_ref, seed, prefixo="saida"):
+    """p-h3-image Edit: `ref` e a imagem na pasta de entrada, `dims_ref` o tamanho dela."""
+    return _grafo_ph3(EDICAO["ph3edit"], prompt, seed, prefixo, ref=ref, dims_ref=dims_ref)
 
 
 def video_rtx(entrada, metodo, largura=0, altura=0, prefixo="editor/video_rtx"):

@@ -1718,6 +1718,12 @@ async def _montar(tarefa: Tarefa):
                 extra=p.prompt.strip(), seed=seed, prefixo=prefixo,
                 previa=p.previa_angulo)
 
+        if p.modelo == "ph3edit":
+            # O resultado tem a forma da imagem enviada: o grafo precisa do tamanho dela.
+            larg_ref, alt_ref = await comfy.dimensoes_imagem(refs[0], "", "input")
+            if not larg_ref:
+                raise ValueError("não consegui medir a imagem enviada")
+            return workflows.editar_ph3(p.prompt, refs[0], (larg_ref, alt_ref), seed, prefixo=prefixo)
         if p.modelo in ("mossedit", "fibo2edit"):
             editar = workflows.editar_moss if p.modelo == "mossedit" else workflows.editar_fibo
             return editar(p.prompt, p.negativo, refs[0], seed,

@@ -176,6 +176,31 @@ SIMPLE = {
         "zero_negative": False,
         "segundos_estimados": 50,
     },
+    # p-h3-image (Pruna): o MiniMax H3 destilado para imagem. Exige ComfyUI >= 0.44
+    # (nos PH3ImageConditioning e TextGenerateV2). Pipeline TRADUZIDO do template
+    # oficial image_p_h3_t2i: o "prompt upsampler" (um LLM pequeno) reescreve o pedido,
+    # e a amostragem e a de 8 passos fixos (ManualSigmas + er_sde, CFG 1), por isso
+    # steps/cfg abaixo so aparecem na tela: o grafo nao os usa. O modelo foi treinado
+    # perto de 8 MP; "megapixels" e o tamanho do canvas (o template usa 8,0).
+    # segundos_estimados: ainda NAO medido nesta maquina.
+    "ph3image": {
+        "rotulo": "p-h3-image (Pruna)",
+        "descricao": "MiniMax H3 para imagem, em 8 passos. Reescreve o pedido antes de gerar e chega a 8 MP.",
+        "unet": "Minimax/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "lora": "PH3/p-h3-image_lora_bf16.safetensors",
+        "clip": "PH3/p-h3-image_text_encoder_int8_convrot.safetensors",
+        "upsampler": "PH3/p-h3-image_prompt_upsampler_w4a8.safetensors",
+        "clip_type": "minimax",
+        "vae": "PH3/p-h3-image_vae_int8_convrot.safetensors",
+        "encoder": "ph3",
+        "megapixels": 8.0,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "er_sde",
+        "scheduler": "simple",
+        "zero_negative": True,
+        "segundos_estimados": 150,
+    },
     "zimage": {
         "rotulo": "Z-Image Turbo",
         "descricao": "Rascunho rápido. Aceita ControlNet.",
@@ -649,6 +674,26 @@ EDICAO = {
         "max_referencias": 1,
         "segundos_estimados": 25,
         "dica": "Diga o que muda e o que fica: \"change the background to snow, keep the character\".",
+    },
+    # Template oficial image_p_h3_image_edit. O resultado tem a forma da imagem enviada
+    # (reduzida so se passar de "megapixels"). Uma imagem: o template nao usa mais.
+    "ph3edit": {
+        "grupo": "instrucao",
+        "rotulo": "p-h3-image (Pruna)",
+        "descricao": "Muda o que você pedir e preserva a composição. Exige ComfyUI 0.44 ou mais novo.",
+        "unet": "Minimax/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "lora": "PH3/p-h3-image_lora_bf16.safetensors",
+        "clip": "PH3/p-h3-image_text_encoder_int8_convrot.safetensors",
+        "upsampler": "PH3/p-h3-image_prompt_upsampler_w4a8.safetensors",
+        "vae": "PH3/p-h3-image_vae_int8_convrot.safetensors",
+        "megapixels": 8.0,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "er_sde",
+        "min_referencias": 1,
+        "max_referencias": 1,
+        "segundos_estimados": 150,
+        "dica": "Uma frase curta mantém a composição: \"change the lighting to night time\".",
     },
     "flux3ref": {
         "grupo": "referencia",
@@ -1652,6 +1697,7 @@ MOTOR_DO_MODO = {
     "kroma": "kroma", "kroma_foto": "kroma_foto",
     "flux3": "flux3", "flux3ref": "flux3",
     "moss": "moss", "mossedit": "moss", "fibo2": "fibo2", "fibo2edit": "fibo2",
+    "ph3image": "ph3", "ph3edit": "ph3",
     "ideogram": "ideogram",
     "trocar": "klein", "personagem": "klein",
     "instrucao": "mage", "qwen": "qwen", "luzref": "qwen",
@@ -1738,6 +1784,8 @@ NUVEM = {
 #   nivel        (entrada, opcoes) quando a resolucao e um campo proprio
 #   refs         ("autogrow", entrada, max) | ("lote", entrada, max) | ("uma", entrada)
 _AR_COMUM = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
+_AR_MINIMAX_H3 = ["1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "16:9", "9:16", "2:1", "1:2",
+                  "21:9", "9:21", "3:1", "1:3"]
 _SEEDREAM_PRESETS = [
     "(1K) 1024x1024 (1:1)", "(1K) 864x1152 (3:4)", "(1K) 1152x864 (4:3)", "(1K) 1312x736 (16:9)",
     "(1K) 736x1312 (9:16)", "(1K) 832x1248 (2:3)", "(1K) 1248x832 (3:2)", "(1K) 1568x672 (21:9)",
@@ -1858,6 +1906,23 @@ NUVEM.update({
                   prompt="prompt", seed="seed",
                   formato=("ar", "model.aspect_ratio", ["3:1", "2:1", "16:9", "3:2", "1:1", "2:3", "9:16", "1:2", "1:3"]),
                   nivel=("", ["1K"]), refs=("autogrow", "model.image_ref", 9)),
+    # MiniMax H3 Image (no MinimaxH3ImageNode, ComfyUI 0.46+). Um no so gera e
+    # edita: com imagens ligadas ele vira edicao e junta ate 16 (@Image1..16).
+    # "auto" fica de fora das proporcoes: com ele o MiniMax escolhe sozinho e o
+    # app perderia o controle do formato. Lido do codigo do no em 23/11/2026;
+    # ainda nao gerado de verdade.
+    "minimaxh3img": _api("MiniMax H3 Image", "MiniMax. Text to image, or edit and combine up to 16 references.",
+                         "MinimaxH3ImageNode",
+                         campos={"model": "MiniMax-H3-Image", "enhance_prompt": True},
+                         prompt="prompt", seed="seed",
+                         formato=("ar", "size.aspect_ratio", _AR_MINIMAX_H3),
+                         nivel=("size", ["2K", "4K"]), refs=("autogrow", "images", 16)),
+    "minimaxh3imghs": _api("MiniMax H3 Image Highspeed", "MiniMax. The faster H3 Image, about twice the price per pixel.",
+                           "MinimaxH3ImageNode",
+                           campos={"model": "MiniMax-H3-Image-Highspeed", "enhance_prompt": True},
+                           prompt="prompt", seed="seed",
+                           formato=("ar", "size.aspect_ratio", _AR_MINIMAX_H3),
+                           nivel=("size", ["2K", "4K"]), refs=("autogrow", "images", 16)),
     # Fora do menu desde 27/10/2026: o no da Comfy recebe "Method Not Allowed" da Reve.
     "reve": {"fora_do_menu": True, **_api("Reve Image", "Reve. Aesthetic, well composed images.", "ReveImageCreateNode",
                  campos={"model": "reve-create@20250915", "model.test_time_scaling": 1, "upscale": "disabled",
@@ -2927,7 +2992,8 @@ MAX_PIXELS_VIDEO_LOCAL = 1_100_000
 
 
 # Modos que rodam no segundo motor (ComfyUI v0.41.1, porta 8189).
-MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2edit"}
+MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2edit",
+                       "ph3image", "ph3edit"}
 
 # Nos RTX da NVIDIA (ComfyUI_Nvidia_VFX_Nodes), so no segundo motor. Nao sao
 # generativos: nao inventam detalhe. MEDIDO em 16/10/2026 num video do LTX 2.3
@@ -3241,7 +3307,8 @@ def tamanho_maquete(largura: int, altura: int, lado: int = 576) -> tuple[int, in
 #   Flux 2 / Flux 3  -> sem rotulo; o modelo aprende pela ordem ("image N")
 # O usuario escreve sempre @imagem1, @imagem2...; o app traduz para o rotulo
 # do modelo antes de enviar.
-_ROTULO_DE_REFERENCIA = {"qwen": "Picture {}", "mage": "Image {}", "qwen21edit": "<image{}>"}
+_ROTULO_DE_REFERENCIA = {"qwen": "Picture {}", "mage": "Image {}", "qwen21edit": "<image{}>",
+                         "ph3edit": "<Picture {}>"}
 
 
 def traduzir_referencias(texto: str, modo: str, metodo: str = "") -> str:

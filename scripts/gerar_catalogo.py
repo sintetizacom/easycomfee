@@ -52,8 +52,10 @@ REQ = {
     "flux3": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "moss": {"vram_min": 16, "vram_rec": 16, "ram_min": 32, "medido": M16 + " Peak 13.6 GB at 1024x1024."},
     "fibo2": {"vram_min": 16, "vram_rec": 16, "ram_min": 32, "medido": M16 + " Peak 15.1 GB at 1024x1024."},
+    "ph3image": {"vram_min": 16, "vram_rec": 16, "ram_min": 32,
+                 "medido": "Not measured: estimated from the file sizes (the 19.5 GB model needs dynamic VRAM, like MiniMax H3 video)."},
     "flux2_klein": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
-    "qwen21": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
+    "qwen21":{"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "qwen_edit": {"vram_min": 16, "vram_rec": 24, "ram_min": 48, "medido": M16 + " The 20.5 GB model spills into system RAM.",
                   "nota_limitado": "Runs, but part of the model sits in RAM: slower."},
     "trellis": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16 + " The 3D model takes about 40 s."},
@@ -221,6 +223,18 @@ pacote("fibo2", "Fibo 2.0 (non-commercial)", "imagem",
     ("diffusion_models", "Fibo2/fibo2_edit_turbo_int8_convrot.safetensors", FIBO, "diffusion_models/fibo2_edit_turbo_int8_convrot.safetensors", False, "Fibo 2.0 edit turbo (int8)"),
     ("text_encoders", "Fibo2/qwen3vl_4b_int8_convrot.safetensors", FIBO, "text_encoders/qwen3vl_4b_int8_convrot.safetensors", False, "Qwen3-VL 4B (int8)"),
     ("vae", "Flux2/flux2-vae.safetensors", FIBO, "vae/flux2-vae.safetensors", False, "FLUX 2 VAE"),
+])
+
+PH3 = "PrunaAI/p-h3-image-comfy"
+pacote("ph3image", "p-h3-image (Pruna)", "imagem",
+       "Pruna p-h3-image on the MiniMax H3 base: text to image and instruction editing in 8 steps, with a prompt upsampler. Needs ComfyUI 0.44 or newer.",
+       16, ["image p-h3-image", "edit with an instruction (p-h3-image)"], [
+    # O mesmo arquivo do pacote minimax_h3 (video): nao baixa duas vezes.
+    ("diffusion_models", "Minimax/minimax_h3_fl2va_pruned_int8_convrot.safetensors", "Comfy-Org/MiniMax-H3", "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", False, "MiniMax H3 fl2va (int8)"),
+    ("loras", "PH3/p-h3-image_lora_bf16.safetensors", PH3, "loras/p-h3-image_lora_bf16.safetensors", False, "p-h3-image LoRA"),
+    ("text_encoders", "PH3/p-h3-image_text_encoder_int8_convrot.safetensors", PH3, "text_encoders/p-h3-image_text_encoder_int8_convrot.safetensors", False, "Text encoder (int8)"),
+    ("text_encoders", "PH3/p-h3-image_prompt_upsampler_w4a8.safetensors", PH3, "text_encoders/p-h3-image_prompt_upsampler_w4a8.safetensors", False, "Prompt upsampler (w4a8)"),
+    ("vae", "PH3/p-h3-image_vae_int8_convrot.safetensors", PH3, "vae/p-h3-image_vae_int8_convrot.safetensors", False, "VAE (int8)"),
 ])
 
 pacote("flux2_klein", "FLUX 2 Klein 9B", "imagem",
