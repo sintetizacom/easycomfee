@@ -2538,6 +2538,10 @@ async def esperar_fim(tarefa: Tarefa, timeout: float = 3600,
             if tarefa.pedido.modelo == "musica" and saidas:
                 # YuE2: o Plenio tambem exporta em output/plenio; a galeria
                 # fica com a copia do SaveAudio (editor/), como no modo direto.
+                # O registro (.plenio.json, com a partitura em ABC e a letra) fica
+                # ao lado do flac do Plenio: guarda o nome para o MCP buscar.
+                plenio_flac = next(({"nome": s["nome"], "subpasta": s["subpasta"]} for s in saidas
+                                    if s.get("subpasta") == "plenio" and s["nome"].endswith(".flac")), None)
                 saidas = sorted(saidas, key=lambda s: s.get("subpasta") == "plenio")[:1]
                 tarefa.detalhe = "analisando o encerramento da música"
                 await anunciar(tarefa)
@@ -2550,6 +2554,9 @@ async def esperar_fim(tarefa: Tarefa, timeout: float = 3600,
                 if capa:
                     for s_ in saidas:
                         s_["musica"] = dict(s_.get("musica") or {}, capa=capa)
+                if plenio_flac:
+                    for s_ in saidas:
+                        s_["musica"] = dict(s_.get("musica") or {}, plenio=plenio_flac)
             if (tarefa.pedido.modelo == "video" and tarefa.pedido.modelo_video == "minimax"
                     and not comfy.na_nuvem()):
                 # O H3 sai com o volume muito variavel: normaliza o audio (guia de 03/11/2026).

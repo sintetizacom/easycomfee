@@ -441,6 +441,25 @@ async def _baixar(item, pasta):
     return str(alvo)
 
 
+async def _baixar_registro_plenio(item, pasta):
+    """Musica do Plenio (YuE2): o registro .plenio.json, com a partitura em ABC e a letra,
+    fica ao lado do flac na pasta do Plenio. Vai para a mesma pasta, com o nome do flac.
+    Um extra: se nao estiver la, a musica segue sem ele."""
+    origem = (item.get("musica") or {}).get("plenio")
+    if not origem or not item.get("nome"):
+        return None
+    try:
+        r = await _req("GET", "/api/imagem", timeout=60, params={
+            "nome": origem["nome"].rsplit(".", 1)[0] + ".plenio.json",
+            "subpasta": origem.get("subpasta", "plenio"), "tipo": "output"})
+        json.loads(r.content)  # so guarda se for mesmo o registro
+        alvo = pasta / (pathlib.Path(item["nome"]).stem + ".plenio.json")
+        alvo.write_bytes(r.content)
+        return str(alvo)
+    except Exception:
+        return None
+
+
 async def _fim(tid, timeout_s):
     limite = time.monotonic() + max(1, min(timeout_s, ESPERA_MAX))
     t = await _tarefa(tid)
@@ -458,6 +477,10 @@ async def _fim(tid, timeout_s):
     elif t.get("estado") == "pronto":
         pasta = SAIDA / time.strftime("%Y%m%d")
         resp["files"] = [await _baixar(i, pasta) for i in _itens(t) if i.get("nome")]
+        for i in _itens(t):
+            extra = await _baixar_registro_plenio(i, pasta)
+            if extra:
+                resp["files"].append(extra)
     else:
         resp["note"] = ("Still running in EasyComfee, nothing is lost. Call job_status with this "
                         "job_id again (do not start a new job).")
