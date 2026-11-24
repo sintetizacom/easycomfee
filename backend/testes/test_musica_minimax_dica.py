@@ -31,3 +31,15 @@ def test_instrumental_fica_sem_dica():
 def test_outros_modelos_nao_mudam():
     d, _ = musica.configuracao_geracao(_p(modelo_musica="stable-audio3"))
     assert "singing" not in d
+
+
+def test_ace_step_ganha_idioma_e_voz_sem_a_frase_do_comeco():
+    d, _ = musica.configuracao_geracao(_p(modelo_musica="ace-step15"))
+    assert "Female lead vocal." in d
+    assert d.endswith("Female vocalist singing in Brazilian Portuguese, clear intelligible lyrics.")
+    assert "right at the beginning" not in d
+
+
+def test_ace_step_instrumental_fica_sem_dica():
+    d, _ = musica.configuracao_geracao(_p(modelo_musica="ace-step15", vocal_musica=False))
+    assert "singing" not in d

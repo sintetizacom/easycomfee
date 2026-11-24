@@ -75,13 +75,15 @@ TONALIDADES = {f"{nota} {modo}" for modo in ("major", "minor")
                for nota in ("C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B")}
 GENEROS_VOCAIS = {"feminino": "Female lead vocal.", "masculino": "Male lead vocal."}
 
-def dica_vocal_minimax(p):
-    """O MiniMax Music 3 so ve o prompt e a letra: sem o idioma e a voz no prompt ele canta a letra
-    em portugues como ruido (medido em 24/11/2026: nada reconhecivel; com a dica, a letra inteira)."""
+def dica_vocal(p, comeco=False):
+    """Idioma e voz em texto, no prompt. MiniMax Music 3 so ve o prompt e a letra: sem a dica canta a letra
+    em portugues como ruido (medido em 24/11/2026: nada reconhecivel; com a dica, a letra inteira).
+    ACE-Step 1.5: uma amostra com a dica errou menos a letra (00033 contra 00032, sem ela)."""
     idioma = {"pt": "Brazilian Portuguese"}.get(p.idioma_musica) or IDIOMAS_YUE2.get(p.idioma_musica, "English")
     voz = {"feminino": "female", "masculino": "male"}.get(p.genero_vocal_musica)
     quem = f"{voz} vocalist" if voz else "vocalist"
-    return f"{quem.capitalize()} singing in {idioma}, clear intelligible lyrics, vocals start right at the beginning."
+    return f"{quem.capitalize()} singing in {idioma}, clear intelligible lyrics" + (
+        ", vocals start right at the beginning." if comeco else ".")
 
 
 def nome_musica(p):
@@ -338,10 +340,12 @@ def _pedido_cover(g, p, estilo):
 def configuracao_geracao(p):
     dur=p.duracao_musica
     descricao=p.prompt
-    if p.modelo_musica == "ace-step15" and p.vocal_musica and p.genero_vocal_musica in GENEROS_VOCAIS:
-        descricao += "\n" + GENEROS_VOCAIS[p.genero_vocal_musica]
+    if p.modelo_musica == "ace-step15" and p.vocal_musica:
+        if p.genero_vocal_musica in GENEROS_VOCAIS:
+            descricao += "\n" + GENEROS_VOCAIS[p.genero_vocal_musica]
+        descricao += "\n" + dica_vocal(p)
     if p.modelo_musica == "minimax-music3" and p.vocal_musica:
-        descricao += "\n" + dica_vocal_minimax(p)
+        descricao += "\n" + dica_vocal(p, comeco=True)
     if p.encerramento_musica != "original" and not p.vocal_musica and not p.referencia_musica and not MODELOS[p.modelo_musica].get("sfx"):
         dur=min(MODELOS[p.modelo_musica]["maximo"], dur+p.margem_musica)
         descricao += "\nFinish with a brief outro and a resolved ending, allowing the instruments to decay into silence."
