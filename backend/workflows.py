@@ -3548,7 +3548,8 @@ TEMPORAL_LTX = (4096, 4)
 
 
 def transformar_video(entrada, lora, texto, quadros, largura, altura, seed=42,
-                      com_audio=True, prefixo="editor/video_transformado", ref=None):
+                      com_audio=True, prefixo="editor/video_transformado", ref=None,
+                      cortar_largura=None):
     """IC-LoRA do LTX 2.5 Creative Lab sobre um video da pasta de entrada.
 
     Molde do exemplo LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled da Lightricks,
@@ -3610,7 +3611,14 @@ def transformar_video(entrada, lora, texto, quadros, largura, altura, seed=42,
     g["decodifica"] = {"class_type": "VAEDecodeTiled", "inputs": {
         "samples": ["tira_guia", 2], "vae": ["vae_v", 0], "tile_size": 512,
         "overlap": 64, "temporal_size": TEMPORAL_LTX[0], "temporal_overlap": TEMPORAL_LTX[1]}}
-    video = {"images": ["decodifica", 0], "fps": ["partes", 2], "bit_depth": "auto",
+    quadros_saida = ["decodifica", 0]
+    if cortar_largura:
+        # Reiluminar: o LoRA mantem a esfera-guia no video final. Corta a faixa da direita onde ela
+        # fica (ver relight.largura_sem_esfera), a partir da esquerda e da altura inteira.
+        g["sem_esfera"] = {"class_type": "ImageCrop", "inputs": {
+            "image": quadros_saida, "width": cortar_largura, "height": altura, "x": 0, "y": 0}}
+        quadros_saida = ["sem_esfera", 0]
+    video = {"images": quadros_saida, "fps": ["partes", 2], "bit_depth": "auto",
              "color_space": "sRGB", "codec": "none"}
     if com_audio:
         video["audio"] = ["partes", 1]

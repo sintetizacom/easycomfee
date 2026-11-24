@@ -1483,10 +1483,15 @@ async def _montar(tarefa: Tarefa):
         fator = efeito.get("fator", 1)
         if fator > 1:
             tarefa.largura, tarefa.altura = larg * fator, alt * fator
+        # Reiluminar: a esfera-guia fica no canto do resultado; o grafo corta a faixa onde ela esta.
+        cortar = relight.largura_sem_esfera(larg) if efeito.get("relight") else None
+        if cortar:
+            tarefa.largura = cortar
         g = workflows.transformar_video(
             entrada, efeito.get("lora_completo") or cfg["lora_pasta"] + efeito["lora"], texto,
             quadros, larg * fator, alt * fator, seed=seed, com_audio=com_audio,
-            prefixo=f"editor/video_{p.efeito_video}", ref=(larg, alt) if fator > 1 else None)
+            prefixo=f"editor/video_{p.efeito_video}", ref=(larg, alt) if fator > 1 else None,
+            cortar_largura=cortar)
         return workflows.em_base_ltx23(g) if comfy.na_nuvem() else g
 
     if p.modelo == "profundidade_video":

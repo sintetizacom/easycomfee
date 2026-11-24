@@ -61,11 +61,24 @@ def bola(lado: int, direcao: str, luz: str) -> Image.Image:
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8)).resize((lado, lado), Image.LANCZOS)
 
 
+def _geometria(largura: int) -> tuple[int, int]:
+    """(lado do cartao, margem) em px, para um quadro com essa largura. Medidas do cartao do
+    modelo (143 px e 22 px num quadro de 1280), na escala do grafo."""
+    return max(48, round(143 * largura / 1280)), max(8, round(22 * largura / 1280))
+
+
+def largura_sem_esfera(largura: int) -> int:
+    """Largura em que o quadro do resultado deve ser cortado (a partir da esquerda) para a esfera
+    nao aparecer: o LoRA a mantem no video final, e ela fica no canto superior direito, de
+    `largura - lado - margem` em diante. Multiplo de 8, sempre menor que o inicio do cartao."""
+    lado, margem = _geometria(largura)
+    return (largura - lado - margem) // 8 * 8
+
+
 def preparar(dados: bytes, largura: int, altura: int, quadros: int, direcao: str, luz: str) -> bytes:
     """O video a 24 fps, no tamanho do grafo (escala ate cobrir e corte no centro),
     com a bola no canto superior direito. Devolve o mp4."""
-    lado = max(48, round(143 * largura / 1280))
-    margem = max(8, round(22 * largura / 1280))
+    lado, margem = _geometria(largura)
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
         (d / "e.mp4").write_bytes(dados)
