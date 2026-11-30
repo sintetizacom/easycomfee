@@ -4463,7 +4463,7 @@ def gerar_video_api(provedor, prompt, seed, modo, proporcao, resolucao, duracao,
                    "generate_audio": com_audio, "enhance_prompt": True}
             if modo == "imagem":
                 ent["image"] = ini
-    elif provedor == "seedance":
+    elif provedor in ("seedance", "seedance_flash"):
         base = {"model": cfg["ramo"], "model.prompt": prompt, "model.resolution": resolucao,
                 "model.duration": duracao, "model.generate_audio": com_audio,
                 "model.output_format": "mp4", "seed": seed, "watermark": False}

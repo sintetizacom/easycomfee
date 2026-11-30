@@ -1929,6 +1929,20 @@ _SEEDREAM_PRESETS = [
     "(2K) 1600x2848 (9:16)", "(2K) 1664x2496 (2:3)", "(2K) 2496x1664 (3:2)", "(2K) 3136x1344 (21:9)"]
 _RECRAFT_PX = ["1024x1024", "1536x768", "768x1536", "1280x832", "832x1280", "1216x896", "896x1216",
                "1152x896", "896x1152", "832x1344", "1280x896", "896x1280", "1344x768", "768x1344"]
+_SEEDREAM55_PRESETS = [
+    "(1K) 1024x1024 (1:1)", "(1K) 880x1184 (3:4)", "(1K) 1184x880 (4:3)", "(1K) 1360x768 (16:9)",
+    "(1K) 768x1360 (9:16)", "(1K) 832x1248 (2:3)", "(1K) 1248x832 (3:2)", "(1K) 1568x672 (21:9)",
+    "(2K) 2048x2048 (1:1)", "(2K) 1776x2368 (3:4)", "(2K) 2368x1776 (4:3)", "(2K) 2736x1536 (16:9)",
+    "(2K) 1536x2736 (9:16)", "(2K) 1680x2512 (2:3)", "(2K) 2512x1680 (3:2)", "(2K) 3136x1344 (21:9)"]
+_IDEOGRAM46_PX = [
+    "(1K) 1024x1024 (1:1)", "(1K) 896x1120 (4:5)", "(1K) 1120x896 (5:4)", "(1K) 864x1152 (3:4)",
+    "(1K) 1152x864 (4:3)", "(1K) 832x1248 (2:3)", "(1K) 1248x832 (3:2)",
+    "(2K) 2048x2048 (1:1)", "(2K) 1440x2880 (1:2)", "(2K) 2880x1440 (2:1)", "(2K) 1664x2496 (2:3)",
+    "(2K) 2496x1664 (3:2)", "(2K) 1792x2240 (4:5)", "(2K) 2240x1792 (5:4)", "(2K) 1440x2560 (9:16)",
+    "(2K) 2560x1440 (16:9)", "(2K) 1728x2304 (3:4)", "(2K) 2304x1728 (4:3)",
+    "(4K) 4096x4096 (1:1)", "(4K) 3328x4992 (2:3)", "(4K) 4992x3328 (3:2)", "(4K) 3584x4480 (4:5)",
+    "(4K) 4480x3584 (5:4)", "(4K) 2880x5120 (9:16)", "(4K) 5120x2880 (16:9)", "(4K) 3456x4608 (3:4)",
+    "(4K) 4608x3456 (4:3)"]
 _IDEOGRAM45_PX = [
     "(2K) 2048x2048 (1:1)", "(2K) 1440x2880 (1:2)", "(2K) 2880x1440 (2:1)", "(2K) 1664x2496 (2:3)",
     "(2K) 2496x1664 (3:2)", "(2K) 1792x2240 (4:5)", "(2K) 2240x1792 (5:4)", "(2K) 1440x2560 (9:16)",
@@ -1950,6 +1964,13 @@ NUVEM.update({
                               "model.watermark": False, "model.thinking": True, "model.width": 2048, "model.height": 2048},
                       prompt="prompt", seed="model.seed", formato=("px", "model.size_preset", _SEEDREAM_PRESETS),
                       refs=("autogrow", "model.images", 10)),
+    # Nos lidos da nuvem em 30/11/2026; ainda nao gerados de verdade.
+    "seedream55": _api("Seedream 5.5", "ByteDance. The newest Seedream, up to 2K, transparent background.",
+                       "ByteDanceSeedreamNodeV3",
+                       campos={"model": "seedream 5.5", "model.background": "auto",
+                               "model.watermark": False, "model.width": 2048, "model.height": 2048},
+                       prompt="prompt", seed="model.seed", formato=("px", "model.size_preset", _SEEDREAM55_PRESETS),
+                       refs=("autogrow", "model.images", 10)),
     "flux2pro": _api("FLUX 2 Pro", "Black Forest Labs. Fast, photographic, up to 8 references.", "Flux2ProImageNode",
                      campos={"prompt_upsampling": True}, prompt="prompt", seed="seed",
                      formato=("wh", "width", "height"), refs=("lote", "images", 8)),
@@ -2020,6 +2041,11 @@ NUVEM.update({
                        campos={"model": "ideogram-4.5", "model.quality": "medium", "model.magic_prompt": "auto"},
                        prompt="model.prompt", seed="model.seed", formato=("px", "model.size", _IDEOGRAM45_PX),
                        nivel=("", ["2K"])),
+    "ideogram46": _api("Ideogram 4.6", "Ideogram. Posters and typography, up to 4K. Hosted.", "IdeogramTextToImageApi",
+                       campos={"model": "ideogram-4.6", "model.quality": "medium", "model.magic_prompt": "auto",
+                               "model.background": "auto", "model.width": 2048, "model.height": 2048},
+                       prompt="model.prompt", seed="model.seed", formato=("px", "model.size", _IDEOGRAM46_PX),
+                       nivel=("", ["1K", "2K", "4K"])),
     # Modelos que so EDITAM (o no exige imagem): "so_edita" faz o app recusar sem imagem.
     # Nos lidos da nuvem em 12/11/2026; ainda nao gerados de verdade.
     "qwen3edit": _api("Qwen Image 3 Edit", "Alibaba. Edit one or more images with a prompt. Needs an image.",
@@ -2697,6 +2723,11 @@ VIDEO_API = {
                  "modos": ["texto", "imagem", "primeiro_ultimo", "referencia"],
                  "proporcoes": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
                  "resolucoes": ["480p", "720p", "1080p"], "duracao_min": 4, "duracao_max": 30},
+    # Seedance 2.5 Flash: mesmos nos e campos do 2.5, so 480p/720p (lido da nuvem em 30/11/2026).
+    "seedance_flash": {"rotulo": "Seedance 2.5 Flash", "ramo": "Seedance 2.5 Flash", "max_referencias": 9,
+                       "modos": ["texto", "imagem", "primeiro_ultimo", "referencia"],
+                       "proporcoes": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+                       "resolucoes": ["480p", "720p"], "duracao_min": 4, "duracao_max": 30},
     # Runway nao faz texto -> video; a proporcao vira pixels no proprio no.
     "runway": {"rotulo": "Runway Gen-4", "modos": ["imagem", "primeiro_ultimo"],
                "proporcoes": ["16:9", "9:16", "1:1"], "resolucoes": ["720p"],
@@ -2887,10 +2918,10 @@ VIDEO_API.update({
                     dur=("model.duration", "int", 5, 15), img="model.image")),
     "geminiomni": _vid(
         "Google Gemini Omni", ["texto", "imagem"], ["16:9", "9:16"], ["360p", "720p", "1080p", "4k"], 8, 8,
-        texto=dict(no="GeminiVideoOmniV2", campos={"model": "Omni Flash 1.1", "model.task_type": "text_to_video"},
+        texto=dict(no="GeminiVideoOmniV2", campos={"model": "Omni Flash 1.2", "model.task_type": "text_to_video"},
                    prompt="model.prompt", seed="model.seed", ar=("model.aspect_ratio", ["16:9", "9:16"]),
                    res=("model.resolution", ["360p", "720p", "1080p", "4k"])),
-        imagem=dict(no="GeminiVideoOmniV2", campos={"model": "Omni Flash 1.1", "model.task_type": "image_to_video"},
+        imagem=dict(no="GeminiVideoOmniV2", campos={"model": "Omni Flash 1.2", "model.task_type": "image_to_video"},
                     prompt="model.prompt", seed="model.seed", ar=("model.aspect_ratio", ["16:9", "9:16"]),
                     res=("model.resolution", ["360p", "720p", "1080p", "4k"]), img="autogrow:model.images")),
 })

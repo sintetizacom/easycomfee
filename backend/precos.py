@@ -74,12 +74,15 @@ async def de_api(grafo: dict) -> tuple[float, float] | None:
     total_min = total_max = 0.0
     achou = False
     for no in grafo.values():
-        badge = badges.get(no["class_type"])
-        if not badge and not no["class_type"].startswith(("Save", "Load", "Image")):
+        # A tabela da Comfy Cloud vem primeiro: e a que cobra, e a do motor local (versao
+        # fixa) fica velha (ex.: nao conhecia o Seedance 2.5 Flash e cobrava como o 2.5).
+        badge = None
+        if not no["class_type"].startswith(("Save", "Load", "Image")):
             try:
                 badge = (await _badges_nuvem()).get(no["class_type"])
             except Exception:
                 badge = None
+        badge = badge or badges.get(no["class_type"])
         if not badge:
             continue
         achou = True
