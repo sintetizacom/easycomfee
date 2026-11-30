@@ -120,6 +120,11 @@ API = {
     "heygen": {"rotulo": "HeyGen Avatar IV", "limite": 300.0},
     "sync": {"rotulo": "sync.so sync-3", "limite": 60.0},
     "veed": {"rotulo": "VEED Fabric 1.0", "limite": 300.0},
+    # Lidos da nuvem em 30/11/2026. HeyGen Avatar 6 aceita ate 10 min de fala; o Aurora 2.0
+    # ate 60 s (14 s em 2k, que o app nao usa).
+    "heygen6": {"rotulo": "HeyGen Avatar 6", "limite": 300.0},
+    "heygen6turbo": {"rotulo": "HeyGen Avatar 6 Turbo", "limite": 300.0},
+    "aurora2": {"rotulo": "Creatify Aurora 2.0", "limite": 60.0},
 }
 
 
@@ -146,6 +151,19 @@ def grafo_api(p, seed: int, prefixo: str):
     elif p.modelo_avatar == "veed":
         no = {"class_type": "VeedFabricNode", "inputs": {
             "model": "fabric-1.0", "model.image": foto, "model.audio": fala, "model.resolution": "720p"}}
+    elif p.modelo_avatar in ("heygen6", "heygen6turbo"):
+        # A foto da o visual e o cenario (nao e o 1o quadro); a cena vira o motion_prompt.
+        m = "heygen-avatar-6-turbo" if p.modelo_avatar == "heygen6turbo" else "heygen-avatar-6"
+        no = {"class_type": "HeyGenAvatar6ReferenceToVideoNode", "inputs": {
+            "model": m, "model.audio": fala, "model.image": foto, "model.resolution": "1080p",
+            "model.aspect_ratio": "9:16" if p.vertical_avatar else "16:9",
+            "model.motion_prompt": (p.prompt or "")[:1200], "model.motion_expressiveness": "default",
+            "model.seed": seed % 2147483647}}
+    elif p.modelo_avatar == "aurora2":
+        # O video sai na proporcao da foto e com o audio intacto.
+        no = {"class_type": "CreatifyAurora2AvatarNode", "inputs": {
+            "image": foto, "audio": fala, "resolution": "720p", "text_prompt": p.prompt or "",
+            "seed": seed % 2147483647}}
     else:
         raise ValueError("modelo de lip sync desconhecido")
     return {

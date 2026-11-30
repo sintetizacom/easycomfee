@@ -23,6 +23,9 @@ const DESCRICOES: Record<string, string> = {
   heygen: 'HeyGen Avatar IV: expressive face and gestures, 1080p.',
   sync: 'sync.so sync-3: precise lip sync, keeps the photo intact.',
   veed: 'Works with photos, illustrations and mascots. 720p.',
+  heygen6: 'HeyGen Avatar 6: the photo sets the look and scene; the scene text guides gestures. 1080p.',
+  heygen6turbo: 'HeyGen Avatar 6 Turbo: faster and about half the price. 1080p.',
+  aurora2: 'Creatify Aurora 2.0: talking or singing from one photo, keeps its framing. 720p, up to 60 s.',
 }
 
 // A foto e a voz ficam guardadas enquanto a pessoa anda pelas abas (useLembrado):
