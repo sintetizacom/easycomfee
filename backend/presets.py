@@ -3192,6 +3192,8 @@ METODOS_RTX = {"rtx", "rtx48"}
 # Ampliadores de video por API (Comfy Cloud, creditos): um no de parceiro entre LoadVideo e SaveVideo.
 # Nos lidos da nuvem em 13/11/2026, ainda nao gerados.
 METODOS_API_VIDEO = {"flashvsr": "WavespeedFlashVSRNode", "topaz": "TopazVideoEnhanceV2",
+                     # LTX API Upscale: 1080p ou 4K (cobra por segundo do video).
+                     "ltx_up": "LtxApiVideoUpscale",
                      # Som para o video (o video original fica, o audio vem do no): efeitos ou musica.
                      "mirelo": "MireloVideoToSFX", "sonilo": "SoniloVideoToMusic"}
 METODOS_SOM_VIDEO = {"mirelo", "sonilo"}
@@ -3210,7 +3212,9 @@ METODOS_API_VIDEO.update(METODOS_ESTENDER)
 METODOS_LIMPAR_AUDIO = {"limpar_audio": "VeedCleanVideoAudioNode"}
 METODOS_API_VIDEO.update(METODOS_LIMPAR_AUDIO)
 # Mudar o formato do video inventando as bordas (Expand frame na nuvem): Luma Ray 3.2 Reframe.
-METODOS_REFRAME = {"reframe_luma": "LumaRay32VideoReframeNode"}
+METODOS_REFRAME = {"reframe_luma": "LumaRay32VideoReframeNode", "reframe_ltx": "LtxApiVideoReframe"}
+# Os nos de API do LTX cobram por segundo do video de origem (o /api/estimar multiplica).
+METODOS_LTX_API_POR_SEGUNDO = {"ltx_up", "reframe_ltx", "hdr_ltx"}
 METODOS_API_VIDEO.update(METODOS_REFRAME)
 # SDR -> HDR pela API do LTX (HLG, BT.2020, 10 bits; o audio nao e mantido).
 METODOS_HDR_API = {"hdr_ltx": "LtxApiVideoSdrToHdr"}

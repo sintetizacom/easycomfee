@@ -1588,7 +1588,7 @@ async def _montar(tarefa: Tarefa):
             if p.metodo_video in presets.METODOS_REFRAME:
                 tarefa.prompt_final = p.prompt
                 return workflows.reframe_video_api(entrada, p.formato_saida, p.prompt.strip(), seed,
-                                                   prefixo="editor/video_reframe")
+                                                   prefixo="editor/video_reframe", metodo=p.metodo_video)
             if p.metodo_video in presets.METODOS_LIMPAR_AUDIO:
                 return workflows.limpar_audio_video_api(entrada, prefixo="editor/video_audio_limpo")
             if p.metodo_video in presets.METODOS_ESTENDER:
@@ -3216,6 +3216,15 @@ async def estimar(p: PedidoGeracao):
             except Exception:
                 fala = 10.0
             faixa = (faixa[0] * fala, faixa[1] * fala)
+        if faixa is not None and p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_LTX_API_POR_SEGUNDO:
+            # O preco do LTX por API e por segundo do video de origem.
+            try:
+                caminho = _video_de_referencia(p.referencias[0])
+                dur = (await asyncio.to_thread(
+                    lambda: miniaturas.dados_do_video(pathlib.Path(caminho).read_bytes())))["duracao"] or 5.0
+            except Exception:
+                dur = 5.0
+            faixa = (faixa[0] * dur, faixa[1] * dur)
         if faixa is None and p.modelo == "limpar_video" and p.metodo_video == "topaz":
             # O no do Topaz informa o preco em TEXTO (creditos por quadro de origem), que o avaliador
             # nao le. Starlight Fast: 0,43 credito/quadro em Full HD e 0,85 em 4K; 211 creditos = US$ 1

@@ -363,8 +363,11 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const [erro, setErro] = useState<string | null>(null)
   // Upscale: o modelo escolhido na caixa. LTX (sua placa) ou um ampliador da Comfy Cloud, que troca o motor.
   const [escolhaAmpliar, setEscolhaAmpliar] = useState('ltx2x')
-  const modeloAmpliar = naNuvem ? (['flashvsr', 'topaz'].includes(escolhaAmpliar) ? escolhaAmpliar : 'flashvsr') : 'ltx2x'
+  const modeloAmpliar = naNuvem ? (['flashvsr', 'topaz', 'ltx_up'].includes(escolhaAmpliar) ? escolhaAmpliar : 'flashvsr') : 'ltx2x'
   const ampliarApi = app?.id === 'ampliar2x' && modeloAmpliar !== 'ltx2x'
+  // LTX API Upscale: Full HD ou 4K (os outros ampliadores da nuvem saem em Full HD).
+  const [resAmpliar, setResAmpliar] = useState<'1080p' | '4k'>('4k')
+  const resolucaoAmpliar = modeloAmpliar === 'ltx_up' ? resAmpliar : '1080p'
   const escolherAmpliar = useEscolha(setEscolhaAmpliar)
   // Foley: o som do LTX (sua placa) ou, na Comfy Cloud, efeitos (Mirelo) ou musica (Sonilo) para o video.
   const [escolhaFoley, setEscolhaFoley] = useState('ltxfoley')
@@ -385,7 +388,8 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const apagarApi = app?.id === 'apagar'
   // Expand frame: o LoRA do LTX (sua placa) ou, na Comfy Cloud, o Reframe do Luma Ray 3.2.
   const [escolhaExp, setEscolhaExp] = useState('ltxexp')
-  const expandirApi = app?.id === 'expandir' && naNuvem && escolhaExp === 'reframe_luma'
+  const metodoExp = escolhaExp === 'reframe_ltx' ? 'reframe_ltx' : 'reframe_luma'
+  const expandirApi = app?.id === 'expandir' && naNuvem && ['reframe_luma', 'reframe_ltx'].includes(escolhaExp)
   const escolherExp = useEscolha(setEscolhaExp)
   // SDR -> HDR: o LTX local ou, na Comfy Cloud, o LTX por API (sem audio na saida).
   const [escolhaHdr, setEscolhaHdr] = useState('ltxhdr')
@@ -651,7 +655,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
     ? { modelo: 'limpar_video', metodo_video: 'hdr_ltx', prompt: '', proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : expandirApi
-    ? { modelo: 'limpar_video', metodo_video: 'reframe_luma', prompt: texto.trim(), formato_saida: formato, proporcao: '1:1',
+    ? { modelo: 'limpar_video', metodo_video: metodoExp, prompt: texto.trim(), formato_saida: formato, proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : audioApi
     ? { modelo: 'limpar_video', metodo_video: 'limpar_audio', prompt: '', proporcao: '1:1',
@@ -669,7 +673,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
     ? { modelo: 'limpar_video', metodo_video: modeloFoley, prompt: texto.trim(), proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : ampliarApi
-    ? { modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: '1080p', prompt: '', proporcao: '1:1',
+    ? { modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, prompt: '', proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : ehMapa
     ? { modelo: 'profundidade_video', prompt: '', proporcao: '1:1', referencias: video ? [`entrada:${video.nome}`] : [] }
@@ -690,7 +694,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: 'hdr_ltx', prompt: '', proporcao: '1:1',
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (expandirApi) {
-        await api.gerar({ modelo: 'limpar_video', metodo_video: 'reframe_luma', prompt: texto.trim(), formato_saida: formato, proporcao: '1:1',
+        await api.gerar({ modelo: 'limpar_video', metodo_video: metodoExp, prompt: texto.trim(), formato_saida: formato, proporcao: '1:1',
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (audioApi) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: 'limpar_audio', prompt: '', proporcao: '1:1',
@@ -708,7 +712,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: modeloFoley, prompt: texto.trim(), proporcao: '1:1',
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (ampliarApi) {
-        await api.gerar({ modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: '1080p', prompt: '',
+        await api.gerar({ modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, prompt: '',
           proporcao: '1:1', referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (ehMapa) {
         await api.gerar({ modelo: 'profundidade_video', prompt: '', proporcao: '1:1', mapa_cor: corMapa, exr,
@@ -960,7 +964,8 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
           {!ehMapa && !app.semTexto && !(app.id === 'maquete' && modoMaquete === 'avancado') && <><textarea aria-label="Prompt" maxLength={MAX_PROMPT} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1}
             placeholder={app.dica ?? 'Optional: describe what you want to see…'} /><Contador texto={texto} limite={MAX_PROMPT} /></>}
           {somApi && <p className="hf-dica">{modeloFoley === 'mirelo' ? 'Mirelo makes sound effects synced to the video (speech is kept).' : 'Sonilo composes music that fits the video.'} Comfy Cloud, credits: the cost shows on the button. Text is optional.</p>}
-          {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to Full HD, keeps the sound, no 2 s limit. The cost shows on the button.</p>}
+          {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '4k' ? '4K' : 'Full HD') : 'Full HD'}, no 2 s limit. The cost shows on the button.</p>}
+          {expandirApi && metodoExp === 'reframe_ltx' && <p className="hf-dica">LTX Reframe keeps the video centered and invents the new edges in 1080p. It does not use the text.</p>}
           {ehMapa && <p className="hf-dica">Up to the first 20 seconds of the video. EXR keeps the real depth values (32-bit, Z channel), one file per frame.</p>}
           {!(app.id === 'maquete' && modoMaquete === 'avancado') && <div className="hf-linha-controles">
             {ehMapa && <Chips rotulo="Look" opcoes={[{ id: 'gray', rotulo: 'Gray' }, { id: 'inferno', rotulo: 'Color' }]} valor={corMapa} aoMudar={setCorMapa} />}
@@ -971,10 +976,12 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
                   <optgroup label="Comfy Cloud · credits">
                     <option value="nuvem:flashvsr">FlashVSR (WaveSpeed)</option>
                     <option value="nuvem:topaz">Topaz Starlight Fast</option>
+                    <option value="nuvem:ltx_up">LTX API Upscale (Full HD or 4K)</option>
                   </optgroup>
                 </select>
               </label>
             )}
+            {ampliarApi && modeloAmpliar === 'ltx_up' && <Chips rotulo="Size" opcoes={[{ id: '1080p', rotulo: 'Full HD' }, { id: '4k', rotulo: '4K' }]} valor={resAmpliar} aoMudar={setResAmpliar} />}
             {app.id === 'foley' && (
               <label>Model
                 <select className="hf-select" value={`${naNuvem ? 'nuvem' : 'local'}:${modeloFoley}`} onChange={(e) => escolherFoley(e.target.value)}>
@@ -1005,9 +1012,10 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
             )}
             {app.id === 'expandir' && (
               <label>Model
-                <select className="hf-select" value={`${naNuvem && escolhaExp === 'reframe_luma' ? 'nuvem' : 'local'}:${naNuvem && escolhaExp === 'reframe_luma' ? 'reframe_luma' : 'ltxexp'}`} onChange={(e) => escolherExp(e.target.value)}>
+                <select className="hf-select" value={expandirApi ? `nuvem:${metodoExp}` : 'local:ltxexp'} onChange={(e) => escolherExp(e.target.value)}>
                   <optgroup label="Local · your GPU"><option value="local:ltxexp">LTX Expand frame</option></optgroup>
-                  <optgroup label="Comfy Cloud · credits"><option value="nuvem:reframe_luma">Luma Ray 3.2 Reframe (up to 30 s)</option></optgroup>
+                  <optgroup label="Comfy Cloud · credits"><option value="nuvem:reframe_luma">Luma Ray 3.2 Reframe (up to 30 s)</option>
+                    <option value="nuvem:reframe_ltx">LTX API Reframe (1080p, up to 60 s)</option></optgroup>
                 </select>
               </label>
             )}

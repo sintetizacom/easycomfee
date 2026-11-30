@@ -1689,6 +1689,10 @@ def ampliar_video_api(entrada, metodo, resolucao="1080p", prefixo="video_ampliad
                      "inputs": {"video": ["carga", 0], "upscaler_model": "Starlight (Astra) Fast",
                                 "upscaler_model.upscaler_resolution": alvo, "interpolation_model": "Disabled",
                                 "dynamic_compression_level": "Low"}}
+    elif metodo == "ltx_up":
+        alvo = "4k" if resolucao.lower() in ("4k", "2k") else "1080p"
+        g["gera"] = {"class_type": "LtxApiVideoUpscale",
+                     "inputs": {"video": ["carga", 0], "resolution": alvo, "seed": 42}}
     else:
         raise ValueError("método de ampliação por API desconhecido")
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
@@ -1792,8 +1796,20 @@ def limpar_audio_video_api(entrada, prefixo="video_audio_limpo"):
                                                             "format": "auto", "codec": "auto"}}}
 
 
-def reframe_video_api(entrada, aspecto="16:9", prompt="", seed=42, prefixo="video_reframe"):
-    """Muda o formato do video por API (Luma Ray 3.2 Reframe): as bordas novas sao inventadas."""
+# LTX API Reframe: o formato pedido em 1080p, video centralizado.
+_LTX_REFRAME = {"16:9": "(1080p) 1920x1080 (16:9)", "9:16": "(1080p) 1080x1920 (9:16)",
+                "1:1": "(1080p) 1080x1080 (1:1)"}
+
+
+def reframe_video_api(entrada, aspecto="16:9", prompt="", seed=42, prefixo="video_reframe", metodo="reframe_luma"):
+    """Muda o formato do video por API (Luma Ray 3.2 ou LTX Reframe): as bordas novas sao inventadas."""
+    if metodo == "reframe_ltx":
+        return {"carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}},
+                "gera": {"class_type": "LtxApiVideoReframe", "inputs": {
+                    "video": ["carga", 0], "resolution": _LTX_REFRAME.get(aspecto, _LTX_REFRAME["16:9"]),
+                    "placement": "center", "seed": seed % 4294967295}},
+                "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
+                                                                "format": "auto", "codec": "auto"}}}
     return {"carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}},
             "gera": {"class_type": "LumaRay32VideoReframeNode", "inputs": {
                 "video": ["carga", 0], "prompt": prompt, "aspect_ratio": aspecto, "resolution": "720p",
