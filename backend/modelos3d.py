@@ -82,6 +82,18 @@ MODELOS = {
                   _chave("pbr", "PBR materials", True),
                   _chave("ultra", "Ultra detail pass", False, "Extra refinement of the surface. Costs more."),
               ]},
+    # Relevo (Meshy): uma foto ou arte vira um relevo para gravar (laser, CNC) ou imprimir em 3D.
+    # Saidas do no: 0 GLB, 1 STL, 2 OBJ, 3 FBX, 4 USDZ, 5 3MF. "Textured" = colorir com a foto.
+    "meshy_relevo": {"rotulo": "Meshy Relief", "no": "MeshyImageToReliefNode", "saida_glb": 0, "modos": ["imagem"], "relevo": True,
+                     "resumo": "A photo or artwork becomes a relief for laser, CNC or 3D print.", "pontos": ["Relief / emboss", "STL for print"],
+                     "ajustes": [
+                         _sel("relevo", "Depth", [("low", "Low (engraving, CNC, plaques)"), ("high", "High (3D print)")], "low"),
+                         _sel("entalhe", "Carving", [("emboss", "Raised (emboss)"), ("engrave", "Cut in (engrave)")], "emboss"),
+                         _sel("tamanho", "Size (longer side)", [("40", "40 mm"), ("60", "60 mm"), ("100", "100 mm"), ("150", "150 mm"), ("250", "250 mm")], "60"),
+                         _sel("base", "Base", [("plate", "Plate behind"), ("none", "No plate (cut out)")], "plate"),
+                         _sel("curva", "Bend", [("off", "Flat"), ("convex", "Convex"), ("concave", "Concave")], "off"),
+                         _sel("formato_extra", "Also save as", [("0", "Only GLB"), ("STL", "STL (3D print)"), ("3MF", "3MF")], "STL"),
+                     ]},
 }
 
 
@@ -185,6 +197,21 @@ def grafo(modelo, imagem, texturizar=True, seed=42, prefixo="editor/modelo3d", p
     if not imagens:
         raise ValueError("send the image to turn into 3D")
     g["imagem"] = {"class_type": "LoadImage", "inputs": {"image": imagens[0]}}
+    if cfg.get("relevo"):
+        alto = aj["relevo"] == "high"
+        ent = {"image": ["imagem", 0], "relief_type": aj["relevo"], "relief_type.carving_depth_mm": 6.0 if alto else 3.0,
+               "size_mm": float(aj["tamanho"]), "carving_mode": aj["entalhe"], "base": aj["base"], "bend": aj["curva"],
+               "seed": seed32, "mesh_resolution": 1024, "color_mapping": bool(texturizar)}
+        ent.update({"base.base_thickness_mm": 1.0} if aj["base"] == "plate" else {"base.removal_threshold": 0.01})
+        if aj["curva"] != "off":
+            ent.update({"bend.bend_axis": "xz", "bend.bend_angle": 60.0})
+        g["gera"] = {"class_type": cfg["no"], "inputs": ent}
+        if aj["formato_extra"] != "0":
+            saida_extra = {"STL": 1, "3MF": 5}[aj["formato_extra"]]
+            g["salva_extra"] = {"class_type": "SaveGLB", "inputs": {"mesh": ["gera", saida_extra],
+                                                                    "filename_prefix": prefixo + "_" + aj["formato_extra"].lower()}}
+        g["salva"] = {"class_type": "SaveGLB", "inputs": {"mesh": ["gera", 0], "filename_prefix": prefixo}}
+        return g
     # Varias vistas: so entram as que existem; sem nenhuma extra, e o modo de uma imagem so.
     extras = {k: v for k, v in (vistas or {}).items() if k in VISTAS and v}
     for k, nome in extras.items():

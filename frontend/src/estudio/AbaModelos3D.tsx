@@ -288,7 +288,9 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
             <span className="hf-grupo-rotulo">Settings</span>
             <label className="hf-m3d-chave hf-m3d-chave-grande">
               <input type="checkbox" checked={textura} onChange={(e) => setTextura(e.target.checked)} />
-              <span>Textures and colors</span><small>Off gives only the bare shape (grey).</small>
+              {modelo === 'meshy_relevo'
+                ? <><span>Color from the photo</span><small>Colors the GLB. STL and 3MF stay white.</small></>
+                : <><span>Textures and colors</span><small>Off gives only the bare shape (grey).</small></>}
             </label>
             <details className="hf-m3d-avancado" open={aberto} onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>{cfg?.rotulo ?? 'Model'} settings{mudouAlgum && <em> · changed</em>}</summary>

@@ -285,7 +285,7 @@ class PedidoGeracao(Pedido):
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
     modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
-    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy)$")
+    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo)$")
     textura_3d: bool = True
     # Ajustes do modelo 3D (cada um tem os seus; ver modelos3d.MODELOS). Valores fora das opcoes viram o padrao.
     ajustes_3d: dict[str, str | int | float | bool] = Field(default_factory=dict)
