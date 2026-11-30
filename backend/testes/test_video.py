@@ -368,3 +368,61 @@ def test_trecho_da_maquete_escolhido_no_render():
     # o grafo comeca o corte no inicio escolhido
     g = W.maquete_ltx("r.mp4", "lora.safetensors", "t", 233, 1024, 576, "e.png", inicio=120)
     assert g["corte"]["inputs"]["batch_index"] == 120 and g["corte"]["inputs"]["length"] == 233
+
+
+def test_maquete_etapa2_sem_a_maquete_nao_muda_o_padrao():
+    """Variante mais rapida medida em 19/11/2026: a etapa 2 sem a maquete. Sem pedir, o
+    grafo e o de sempre (maquete nas duas etapas, fator de reducao lido do LoRA)."""
+    chaves = [("k.png", 48)]
+    g = W.maquete_ltx("r.mp4", "lora.safetensors", "t", 97, 1280, 704, "e.png", chaves)
+    assert g["g_maq1"]["inputs"]["latent_downscale_factor"] == ["lora", 1]
+    assert g["g_maq2"]["inputs"]["latent_downscale_factor"] == ["lora", 1]
+    assert g["g_est2"]["inputs"]["positive"] == ["g_maq2", 0]
+    leve = W.maquete_ltx("r.mp4", "lora.safetensors", "t", 97, 1280, 704, "e.png", chaves,
+                         guia_na_etapa2=False)
+    assert leve["g_maq1"] == g["g_maq1"]
+    assert "g_maq2" not in leve
+    # a etapa 2 parte do latente ampliado, so com o estilo e o quadro-chave
+    assert leve["g_est2"]["inputs"]["latent"] == ["amplia", 0]
+    assert leve["g_est2"]["inputs"]["positive"] == ["tira1", 0]
+    assert leve["g_ch02"]["inputs"]["positive"] == ["g_est2", 0]
+    assert leve["guiador2"]["inputs"]["positive"] == ["g_ch02", 0]
+    # todo no citado existe
+    for no in leve.values():
+        for v in no["inputs"].values():
+            if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and isinstance(v[1], int):
+                assert v[0] in leve, v
+
+
+def test_render_da_maquete_chega_cortado_e_reduzido(tmp_path):
+    """O ComfyUI abria o render inteiro no tamanho original (4K = dezenas de GB de RAM):
+    o app manda so o trecho usado, ja no tamanho de saida, com os mesmos quadros."""
+    import subprocess
+    import cv2
+    import miniaturas
+    import numpy as np
+    origem = tmp_path / "render.mp4"
+    # Cada quadro tem um cinza diferente (sobe 2 por quadro), para conferir QUAIS quadros ficaram.
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:size=1920x1080:rate=24:duration=4",
+                    "-vf", "geq=lum='16+2*N':cb=128:cr=128", "-pix_fmt", "yuv420p", "-crf", "4", str(origem)], check=True)
+    trecho = A._render_no_tamanho(origem.read_bytes(), 24, 49, 1024, 576)
+    d = miniaturas.dados_do_video(trecho)
+    assert (d["largura"], d["altura"]) == (1024, 576)
+    assert round(d["duracao"] * d["fps"]) == 49
+    saida = tmp_path / "trecho.mp4"
+    saida.write_bytes(trecho)
+
+    def brilho(caminho, n):
+        cap = cv2.VideoCapture(str(caminho))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, n)
+        ok, quadro = cap.read()
+        cap.release()
+        assert ok
+        return float(np.mean(quadro))
+
+    # o primeiro e o ultimo do trecho sao os quadros 24 e 72 do render
+    assert abs(brilho(saida, 0) - brilho(origem, 24)) < 1.5
+    assert abs(brilho(saida, 48) - brilho(origem, 72)) < 1.5
+    assert abs(brilho(origem, 24) - brilho(origem, 23)) > 1.5   # o teste distingue quadros vizinhos
+    # um trecho que o arquivo nao tem: None, e o app manda o original como antes
+    assert A._render_no_tamanho(origem.read_bytes(), 90, 49, 1024, 576) is None

@@ -357,9 +357,13 @@ class PedidoGeracao(Pedido):
     # Maquete: quadros-chave em qualquer quantidade, cada um com o NUMERO DO
     # QUADRO (contado de 1, a 24 fps, como no Blender).
     chaves_video: list[dict] = Field(default_factory=list)
-    # Lado menor da saida do 3D render -> Video (576, 720 ou 1088). 0 = o maximo que a
-    # placa aguenta (presets.limite_maquete); o servidor nunca passa desse teto.
+    # Lado menor da saida do 3D render -> Video (576, 720 ou 1088). 0 = 720, ou menos se a
+    # placa nao aguenta (presets.limite_maquete); o servidor nunca passa desse teto.
     lado_maquete: int = Field(0, ge=0, le=1088)
+    # 3D render -> Video mais rapido: False = a etapa 2 refina so com a imagem de estilo e os
+    # quadros-chave, sem a maquete. MEDIDO em 19/11/2026 (ver workflows.maquete_ltx): ~19% menos
+    # tempo, a cena fica um pouco mais solta da maquete no fim. Sem botao na tela por enquanto.
+    maquete_etapa2: bool = True
     # 3D render -> Video: onde comeca o trecho usado do render (quadro, contado de 0).
     # Renders mais longos que o teto (14,7 s) usam so esse trecho.
     inicio_maquete: int = Field(0, ge=0, le=100000)
@@ -1424,7 +1428,8 @@ async def _montar(tarefa: Tarefa):
             teto = presets.limite_maquete((await maquina.detectar()).get("vram_gb"))
             if teto is None:
                 raise ValueError("3D render → Video needs a graphics card with at least 16 GB of VRAM.")
-            lado = max(576, min(p.lado_maquete or teto, teto))
+            # Sem escolha (Bridge, MCP), 720p no maximo: 1080p so quando a pessoa pede.
+            lado = max(576, min(p.lado_maquete or min(teto, 720), teto))
         if efeito.get("formatos"):
             larg, alt = efeito["formatos"][p.formato_saida]
         else:
@@ -1433,6 +1438,13 @@ async def _montar(tarefa: Tarefa):
                          else presets.tamanho_transformar)(d["largura"], d["altura"])
         com_audio = bool(await asyncio.to_thread(miniaturas.tem_audio, caminho))
         sufixo = pathlib.Path(caminho).suffix
+        # 3D render -> Video: o motor recebe so o trecho usado, ja no tamanho de saida
+        # (ver _render_no_tamanho). `inicio` continua valendo para o aviso e os quadros-chave.
+        inicio_no_arquivo = inicio
+        if efeito.get("quadros_chave"):
+            trecho = await asyncio.to_thread(_render_no_tamanho, origem, inicio, quadros, larg, alt)
+            if trecho:
+                origem, sufixo, inicio_no_arquivo = trecho, ".mp4", 0
         if efeito.get("relight"):
             if p.relight_luz not in relight.LUZES or p.relight_direcao not in relight.DIRECOES:
                 raise ValueError("escolha o tipo de luz e a direção")
@@ -1470,7 +1482,8 @@ async def _montar(tarefa: Tarefa):
             return workflows.maquete_ltx(
                 entrada, cfg["lora_pasta"] + efeito["lora"], texto, quadros, larg, alt,
                 estilo, chaves, seed=seed, com_audio=com_audio,
-                prefixo=f"editor/video_{p.efeito_video}", inicio=inicio)
+                prefixo=f"editor/video_{p.efeito_video}", inicio=inicio_no_arquivo,
+                guia_na_etapa2=p.maquete_etapa2)
         if efeito.get("foley"):
             if not p.prompt.strip():
                 raise ValueError("descreva o som: o que faz barulho e em que material")
@@ -2003,6 +2016,40 @@ def _video_a_24fps(caminho: str) -> bytes:
                        check=True, capture_output=True,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return saida.read_bytes()
+
+
+def _render_no_tamanho(dados: bytes, inicio: int, quadros: int, largura: int, altura: int) -> bytes | None:
+    """So o trecho usado do render (ja a 24 fps), ja no tamanho de saida.
+
+    O LoadVideo do ComfyUI abre o arquivo INTEIRO, quadro a quadro sem compressao e no
+    tamanho original, antes de o grafo cortar e reduzir: um render 4K de 14,7 s ocupava
+    ~35 GB de RAM so nisso (19/11/2026). Aqui o corte e a reducao acontecem antes, com a
+    mesma receita dos prints do passo 1 (preenche e recorta no centro).
+    None se o ffmpeg falhar ou o numero de quadros nao bater: quem chama manda o original."""
+    with tempfile.TemporaryDirectory() as pasta:
+        entrada, saida = pathlib.Path(pasta) / "render", pathlib.Path(pasta) / "trecho.mp4"
+        entrada.write_bytes(dados)
+        ini, dur = inicio / 24, quadros / 24
+        try:
+            r = subprocess.run([
+                "ffmpeg", "-v", "error", "-y", "-i", str(entrada),
+                "-vf", (f"trim=start_frame={inicio}:end_frame={inicio + quadros},setpts=PTS-STARTPTS,"
+                        f"scale={largura}:{altura}:force_original_aspect_ratio=increase:flags=lanczos,"
+                        f"crop={largura}:{altura}"),
+                "-af", f"atrim=start={ini:.5f}:duration={dur:.5f},asetpts=PTS-STARTPTS",
+                "-c:v", "libx264", "-crf", "10", "-pix_fmt", "yuv420p", "-c:a", "aac", str(saida)],
+                capture_output=True, timeout=900,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if r.returncode != 0 or not saida.is_file():
+            return None
+        pronto = saida.read_bytes()
+    d = miniaturas.dados_do_video(pronto)
+    feitos = int(round((d["duracao"] or 0) * (d["fps"] or 24)))
+    if feitos != quadros or (d["largura"], d["altura"]) != (largura, altura):
+        return None
+    return pronto
 
 
 def _posicao_do_quadro(numero: int, quadros: int) -> int:

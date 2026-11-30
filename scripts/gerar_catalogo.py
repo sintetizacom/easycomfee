@@ -57,6 +57,9 @@ REQ = {
     "minimax_h3_image": {"vram_min": 16, "vram_rec": 16, "ram_min": 48,
                          "medido": "Not measured: estimated from the file sizes (21 GB model + 27 GB text encoder, dynamic VRAM like MiniMax H3 video)."},
     "flux2_klein": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
+    "boogu": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
+    "ernie": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
+    "pixeldit": {"vram_min": 8, "vram_rec": 8, "ram_min": 16, "medido": M16},
     "qwen21":{"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "qwen_edit": {"vram_min": 16, "vram_rec": 24, "ram_min": 48, "medido": M16 + " The 20.5 GB model spills into system RAM.",
                   "nota_limitado": "Runs, but part of the model sits in RAM: slower."},
@@ -299,6 +302,30 @@ pacote("mage", "Mage Flow", "imagem", "Mage Flow: generation and instruction edi
     ("diffusion_models", "Mage/mage_flow_edit_int8_convrot.safetensors", MG, "diffusion_models/mage_flow_edit_int8_convrot.safetensors", True, "Mage Flow Edit (int8)"),
     ("text_encoders", "Qwen/qwen3vl_4b_bf16.safetensors", MG, "text_encoders/qwen3vl_4b_bf16.safetensors", False, "Qwen3-VL 4B"),
     ("vae", "Mage/mage_flow_vae_bf16.safetensors", MG, "vae/mage_flow_vae_bf16.safetensors", False, "VAE"),
+])
+
+BG = "Comfy-Org/Boogu-Image"
+pacote("boogu", "Boogu Image Turbo", "imagem", "Boogu Image 0.1 Turbo: fast 4-step generation.",
+       12, ["image Boogu"], [
+    ("diffusion_models", "Boogu/boogu_image_turbo_fp8_scaled.safetensors", BG, "diffusion_models/boogu_image_turbo_fp8_scaled.safetensors", False, "Boogu Image Turbo (fp8)"),
+    ("text_encoders", "Qwen/qwen3vl_8b_fp8_scaled.safetensors", BG, "text_encoders/qwen3vl_8b_fp8_scaled.safetensors", False, "Qwen3-VL 8B (fp8)"),
+    ("vae", "AE/ae.safetensors", "Comfy-Org/z_image_turbo", "split_files/vae/ae.safetensors", False, "AE VAE"),
+])
+
+ER = "Comfy-Org/ERNIE-Image"
+pacote("ernie", "ERNIE Image", "imagem", "Baidu ERNIE Image: Turbo (8 steps) and the full model (20 steps).",
+       12, ["image ERNIE", "image ERNIE Turbo"], [
+    ("diffusion_models", "Ernie/ernie-image-turbo.safetensors", ER, "diffusion_models/ernie-image-turbo.safetensors", False, "ERNIE Image Turbo"),
+    ("diffusion_models", "Ernie/ernie-image.safetensors", ER, "diffusion_models/ernie-image.safetensors", True, "ERNIE Image (full)"),
+    ("text_encoders", "Ernie/ministral-3-3b.safetensors", ER, "text_encoders/ministral-3-3b.safetensors", False, "Ministral 3 3B"),
+    ("vae", "Flux2/flux2-vae.safetensors", ER, "vae/flux2-vae.safetensors", False, "FLUX 2 VAE"),
+])
+
+PD = "Comfy-Org/PixelDiT"
+pacote("pixeldit", "PixelDiT", "imagem", "PixelDiT 1.3B: light model that draws straight in pixels.",
+       8, ["image PixelDiT"], [
+    ("diffusion_models", "PixelDiT/pixeldit_1300m_1024px_bf16.safetensors", PD, "diffusion_models/pixeldit_1300m_1024px_bf16.safetensors", False, "PixelDiT 1.3B"),
+    ("text_encoders", "PixelDiT/gemma_2_2b_it_elm_bf16.safetensors", PD, "text_encoders/gemma_2_2b_it_elm_bf16.safetensors", False, "Gemma 2 2B"),
 ])
 
 IG = "Comfy-Org/Ideogram-4"

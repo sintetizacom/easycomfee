@@ -1461,6 +1461,184 @@
    ]
   },
   {
+   "id": "boogu",
+   "nome": "Boogu Image Turbo",
+   "tipo": "imagem",
+   "descricao": "Boogu Image 0.1 Turbo: fast 4-step generation.",
+   "vram_min_gb": 12,
+   "modos": [
+    "image Boogu"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 12,
+    "vram_rec": 16,
+    "ram_min": 32,
+    "medido": "Measured on a 16 GB card."
+   },
+   "licenca": {
+    "nome": "apache-2.0",
+    "url": "https://huggingface.co/Comfy-Org/Boogu-Image"
+   },
+   "arquivos": [
+    {
+     "arquivo": "boogu_image_turbo_fp8_scaled.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Boogu",
+     "repo": "Comfy-Org/Boogu-Image",
+     "caminho": "diffusion_models/boogu_image_turbo_fp8_scaled.safetensors",
+     "opcional": false,
+     "rotulo": "Boogu Image Turbo (fp8)",
+     "tamanho": 10313835784,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "qwen3vl_8b_fp8_scaled.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Qwen",
+     "repo": "Comfy-Org/Boogu-Image",
+     "caminho": "text_encoders/qwen3vl_8b_fp8_scaled.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3-VL 8B (fp8)",
+     "tamanho": 10588637512,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ae.safetensors",
+     "pasta": "vae",
+     "subpasta": "AE",
+     "repo": "Comfy-Org/z_image_turbo",
+     "caminho": "split_files/vae/ae.safetensors",
+     "opcional": false,
+     "rotulo": "AE VAE",
+     "tamanho": 335304388,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "ernie",
+   "nome": "ERNIE Image",
+   "tipo": "imagem",
+   "descricao": "Baidu ERNIE Image: Turbo (8 steps) and the full model (20 steps).",
+   "vram_min_gb": 12,
+   "modos": [
+    "image ERNIE",
+    "image ERNIE Turbo"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 12,
+    "vram_rec": 16,
+    "ram_min": 32,
+    "medido": "Measured on a 16 GB card."
+   },
+   "licenca": {
+    "nome": "apache-2.0",
+    "url": "https://huggingface.co/Comfy-Org/ERNIE-Image"
+   },
+   "arquivos": [
+    {
+     "arquivo": "ernie-image-turbo.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Ernie",
+     "repo": "Comfy-Org/ERNIE-Image",
+     "caminho": "diffusion_models/ernie-image-turbo.safetensors",
+     "opcional": false,
+     "rotulo": "ERNIE Image Turbo",
+     "tamanho": 16067025480,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ernie-image.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Ernie",
+     "repo": "Comfy-Org/ERNIE-Image",
+     "caminho": "diffusion_models/ernie-image.safetensors",
+     "opcional": true,
+     "rotulo": "ERNIE Image (full)",
+     "tamanho": 16067025480,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ministral-3-3b.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Ernie",
+     "repo": "Comfy-Org/ERNIE-Image",
+     "caminho": "text_encoders/ministral-3-3b.safetensors",
+     "opcional": false,
+     "rotulo": "Ministral 3 3B",
+     "tamanho": 7717637511,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "flux2-vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Flux2",
+     "repo": "Comfy-Org/ERNIE-Image",
+     "caminho": "vae/flux2-vae.safetensors",
+     "opcional": false,
+     "rotulo": "FLUX 2 VAE",
+     "tamanho": 336213556,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "pixeldit",
+   "nome": "PixelDiT",
+   "tipo": "imagem",
+   "descricao": "PixelDiT 1.3B: light model that draws straight in pixels.",
+   "vram_min_gb": 8,
+   "modos": [
+    "image PixelDiT"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 8,
+    "vram_rec": 8,
+    "ram_min": 16,
+    "medido": "Measured on a 16 GB card."
+   },
+   "licenca": {
+    "nome": "other",
+    "url": "https://huggingface.co/Comfy-Org/PixelDiT"
+   },
+   "arquivos": [
+    {
+     "arquivo": "pixeldit_1300m_1024px_bf16.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "PixelDiT",
+     "repo": "Comfy-Org/PixelDiT",
+     "caminho": "diffusion_models/pixeldit_1300m_1024px_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "PixelDiT 1.3B",
+     "tamanho": 2604985230,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "gemma_2_2b_it_elm_bf16.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "PixelDiT",
+     "repo": "Comfy-Org/PixelDiT",
+     "caminho": "text_encoders/gemma_2_2b_it_elm_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "Gemma 2 2B",
+     "tamanho": 5232958571,
+     "licenca": "other",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
    "id": "ideogram4",
    "nome": "Ideogram 4 (open weights)",
    "tipo": "imagem",

@@ -1529,8 +1529,8 @@ def _mais_proxima(opcoes, proporcao, nivel=None):
             return max(int(m.group(1)), int(m.group(2))) if m else 0
         no_nivel = [o for o in candidatas if tamanho(o) <= lado]
         if no_nivel:
-            maior = max(tamanho(o) for o in no_nivel)
-            candidatas = [o for o in no_nivel if tamanho(o) == maior] + [o for o in no_nivel if tamanho(o) != maior]
+            # Mesma proporcao: fica a maior que cabe no nivel (1:1 em 4K e 2048x2048, nao 1024x1024).
+            return min(no_nivel, key=lambda o: (round(abs(math.log((_razao(o) or 1.0) / alvo)), 3), -tamanho(o)))
     return min(candidatas, key=lambda o: abs(math.log((_razao(o) or 1.0) / alvo)))
 
 
@@ -3766,7 +3766,8 @@ def montar_folha(imagens: list[bytes], largura: int, altura: int) -> bytes:
 
 
 def maquete_ltx(entrada, lora, texto, quadros, largura, altura, estilo, chaves=(),
-                seed=42, com_audio=True, prefixo="editor/video_maquete", inicio=0):
+                seed=42, com_audio=True, prefixo="editor/video_maquete", inicio=0,
+                guia_na_etapa2=True):
     """Layout-To-Render em DUAS etapas, como o fluxo oficial da Lightricks
     (LTX-2.5_ICLoRA_Layout_To_Render_Two_Stage_Distilled).
 
@@ -3776,6 +3777,41 @@ def maquete_ltx(entrada, lora, texto, quadros, largura, altura, estilo, chaves=(
     MEDIDO em 17/10/2026: em uma etapa so, os quadros-chave nao mudavam nada;
     em duas, aproximaram o resultado do alvo em ~3 dB nas duas posicoes.
     `largura` e `altura` sao da saida e precisam ser multiplos de 64.
+
+    A maquete como guia dobra os blocos que o modelo processa (o LoRA nao traz fator de
+    reducao, entao ela entra no tamanho do video). MEDIDO em 19/11/2026 na RTX 5070 Ti, com
+    um render do Blender (10 s, 3 quadros-chave) e a cena de blocos (4 s), mesma seed:
+    - guia pela metade (latent_downscale_factor 2, so em saidas multiplas de 128): 28% menos
+      tempo em 1152x640 (152 s contra 211 s), mas o video DEIXA de seguir a maquete (o aviao
+      muda de pose, a camera da cena de blocos nao gira igual). Descartado: nao repetir.
+    - `guia_na_etapa2=False` (a etapa 2 refina so com a imagem de estilo e os quadros-chave):
+      19% menos tempo em 1280x704 (215 s contra 264 s) e ~7 GB a menos de RAM no pico; a cena
+      segue a maquete, um pouco mais solta no fim (tamanho do aviao no ultimo quadro).
+    - baixar a resolucao e o corte limpo: 1152x640 leva 211 s contra 264 s de 1280x704.
+    - etapa 2 em janelas de 97 quadros (guia com use_streaming + LTXVTiledFusionSampler, euler,
+      um ladrilho do tamanho do video, molde do exemplo LTX-2.5_V2V_TiledFusion_Native_4K_8K):
+      NAO ganha tempo na placa de 16 GB (10 s: 279 s contra 264 s; 14,7 s: 438 s contra 450 s),
+      so ~3 GB a menos de RAM no pico. As janelas se sobrepoem 50%, entao o modelo roda mais
+      vezes. Nao aparece emenda e a maquete e seguida mais de perto, mas o no so aceita UM guia:
+      a imagem de estilo e os quadros-chave saem da etapa 2 e a imagem fica mais mole.
+      Descartado. So valeria reabrir para 1080p, onde o video inteiro nao cabe (nao medido).
+
+    Referencias no proprio video (a LoRA de referencias MSR por cima da LoRA da maquete, guia
+    ComfyUILTX25MSRMultiReferenceGuide antes do guia da maquete nas duas etapas, recebendo o
+    texto ORIGINAL: o que sai do LTXVCropGuides traz guide_attention_entries=None e quebra o no).
+    MEDIDO em 19/11/2026 (aviao, 10 s, uma seed), chegou a ir para a tela como campo "Scenery" e
+    foi RETIRADO no mesmo dia:
+    - as duas LoRAs funcionam juntas; sem NENHUMA imagem a LoRA da maquete devolve a maquete cinza;
+    - so referencias, sem a imagem de estilo (576p): o cenario vale o video inteiro (uma vila
+      virou a rua toda), mas o objeto fica com as cores do bloco da maquete, nao com as da
+      referencia (folha de 4 vistas ou uma vista, tanto faz), e o visual e menos fotografico;
+    - imagem de estilo + cenario a 720p, pelo app: o video segue MENOS a maquete (nota de
+      aderencia 0,47 contra 0,62 no modo simples; 0,52 contra 0,61 com 3 quadros-chave, onde o
+      aviao sai maior que o bloco ja no quadro 1), fica mais escuro e leva mais tempo (315 s
+      contra 264 s com quadros-chave; 432 s contra 271 s no simples, esta a primeira geracao
+      depois de religar o motor). Sem ganho visivel: sem cenario o lugar ja se mantinha.
+    Nao repetir. Para personagem e cenario valerem o video todo, a rota e o Seedance (nuvem).
+    O padrao e o grafo oficial.
     """
     p = VIDEO_LTX
     g = {
@@ -3809,19 +3845,22 @@ def maquete_ltx(entrada, lora, texto, quadros, largura, altura, estilo, chaves=(
     # inteira de uma vez nao caberia junto com o modelo na placa de 16 GB.
     ladrilhos = largura * altura > 1024 * 576 * 2
 
-    def guias(suf, pos, neg, latente):
+    def guias(suf, pos, neg, latente, com_maquete=True):
         base = {"vae": ["vae_v", 0], "strength": 1.0, "latent_downscale_factor": ["lora", 1],
                 "use_tiled_encode": ladrilhos, "tile_size": 256, "tile_overlap": 64,
                 "use_streaming": False, "tile_frames": 97}
-        g[f"g_maq{suf}"] = {"class_type": "LTXAddVideoICLoRAGuide", "inputs": {**base,
-            "positive": pos, "negative": neg, "latent": latente, "image": ["tam", 0],
-            "frame_idx": 0, "crop": "disabled"}}
-        ult = f"g_maq{suf}"
+        ult = None
+        if com_maquete:
+            g[f"g_maq{suf}"] = {"class_type": "LTXAddVideoICLoRAGuide", "inputs": {**base,
+                "positive": pos, "negative": neg, "latent": latente, "image": ["tam", 0],
+                "frame_idx": 0, "crop": "disabled"}}
+            ult = f"g_maq{suf}"
         for nome_no, imagem, posicao in ([(f"g_est{suf}", ["estilo", 0], -1)]
                                          + [(f"g_ch{i}{suf}", [f"chave{i}", 0], q)
                                             for i, (_, q) in enumerate(chaves)]):
             g[nome_no] = {"class_type": "LTXAddVideoICLoRAGuide", "inputs": {**base,
-                "positive": [ult, 0], "negative": [ult, 1], "latent": [ult, 2], "image": imagem,
+                "positive": [ult, 0] if ult else pos, "negative": [ult, 1] if ult else neg,
+                "latent": [ult, 2] if ult else latente, "image": imagem,
                 "frame_idx": posicao, "crop": "center"}}
             ult = nome_no
         return ult
@@ -3844,7 +3883,7 @@ def maquete_ltx(entrada, lora, texto, quadros, largura, altura, estilo, chaves=(
     amostrar("1", u1, ["av1", 0], "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0", seed)
     g["amplia"] = {"class_type": "LTXVLatentUpsampler", "inputs": {
         "samples": ["tira1", 2], "upscale_model": ["ups", 0], "vae": ["vae_v", 0]}}
-    u2 = guias("2", ["tira1", 0], ["tira1", 1], ["amplia", 0])
+    u2 = guias("2", ["tira1", 0], ["tira1", 1], ["amplia", 0], com_maquete=guia_na_etapa2)
     g["av2"] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": [u2, 2], "audio_latent": ["separa1", 1]}}
     amostrar("2", u2, ["av2", 0], "0.909375, 0.725, 0.421875, 0.0", seed + 1)
     # O video inteiro de uma vez (TEMPORAL_LTX) estourou a memoria aqui em 28/10

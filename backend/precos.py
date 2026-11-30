@@ -34,6 +34,22 @@ async def _badges() -> dict[str, dict]:
     return _cache["badges"]
 
 
+_nuvem = {"em": 0.0, "badges": {}}
+
+
+async def _badges_nuvem() -> dict[str, dict]:
+    """Badges da Comfy Cloud. O motor local (versao fixa) nao conhece os nos de
+    API mais novos; sem isto o preco deles sairia "desconhecido"."""
+    if time.time() - _nuvem["em"] > 3600:
+        import nuvem
+        async with nuvem._cliente(60) as c:
+            r = await c.get("/object_info")
+            r.raise_for_status()
+        _nuvem.update(em=time.time(), badges={k: v["price_badge"] for k, v in r.json().items()
+                                               if v.get("price_badge")})
+    return _nuvem["badges"]
+
+
 def _valor(resultado) -> tuple[float, float] | None:
     """(minimo, maximo) em US$ a partir do que a expressao devolve."""
     if not isinstance(resultado, dict):
@@ -59,6 +75,11 @@ async def de_api(grafo: dict) -> tuple[float, float] | None:
     achou = False
     for no in grafo.values():
         badge = badges.get(no["class_type"])
+        if not badge and not no["class_type"].startswith(("Save", "Load", "Image")):
+            try:
+                badge = (await _badges_nuvem()).get(no["class_type"])
+            except Exception:
+                badge = None
         if not badge:
             continue
         achou = True
@@ -70,9 +91,15 @@ async def de_api(grafo: dict) -> tuple[float, float] | None:
         widgets = {k: (v.lower() if isinstance(v, str) else v)
                    for k, v in no["inputs"].items() if not isinstance(v, list)}
         entradas = {k: {"connected": True} for k, v in no["inputs"].items() if isinstance(v, list)}
+        # Grupos autogrow ("model.images.image_1"...): quantas imagens ligadas em cada um.
+        grupos: dict[str, int] = {}
+        for k, v in no["inputs"].items():
+            if isinstance(v, list) and "." in k:
+                g = k.rsplit(".", 1)[0]
+                grupos[g] = grupos.get(g, 0) + 1
         try:
             faixa = _valor(_compiladas[expr].evaluate({"widgets": widgets, "inputs": entradas,
-                                                      "input_groups": {}}))
+                                                      "input_groups": grupos, "inputGroups": grupos}))
         except Exception:
             faixa = None
         if faixa is None:

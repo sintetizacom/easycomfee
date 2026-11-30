@@ -473,10 +473,13 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   // Em 16 GB (teto 720), 720p passou de 10 s e o driver da placa reiniciou num teste (30/10/2026):
   // acima de 10 s o padrao e 576p, e escolher 720p mostra o aviso.
   const longoPara720 = teto === 720 && durQ > 240
+  // 1080p nunca e o padrao: na placa de 32 GB de um usuario (19/11/2026) o app escolhia 1080p
+  // sozinho, 2,3x o trabalho de 720p e nunca medido. Quem tem placa para isso escolhe e ve o aviso.
   const lado = ladoEscolhido && ladosOk.some((l) => l.id === ladoEscolhido) ? ladoEscolhido
-    : longoPara720 ? '576' : String(teto ?? 576)
+    : longoPara720 ? '576' : String(Math.min(teto ?? 576, 720))
   const avisoLado = longoPara720 && lado === '720'
-    ? 'On a 16 GB card, 720p is safe up to 10 s: use 576p or shorten the video in step 1.' : ''
+    ? 'On a 16 GB card, 720p is safe up to 10 s: use 576p or shorten the video in step 1.'
+    : lado === '1088' ? '1080p is more than twice the work of 720p and uses a lot of memory: try 720p first.' : ''
   // Versoes desenhadas de cada quadro (0 = Look / quadro 1; os outros, pelo id do quadro-chave).
   const [versoes, setVersoes] = useState<Record<number, Referencia[]>>({})
   // Nome de cada referencia, na mesma posicao do slot (vai para a instrucao do FLUX).
