@@ -36,6 +36,10 @@ def gerar_simples(modelo, prompt, negativo, seed, largura, altura,
         if referencias:
             raise ValueError("Este gerador não aceita referência de personagem.")
         return _grafo_h3image(p, prompt, seed, prefixo, largura=largura, altura=altura)
+    if p.get("encoder") == "sensenova":
+        if referencias:
+            raise ValueError("Este gerador não aceita referência de personagem.")
+        return _grafo_sensenova(p, prompt, negativo, seed, largura, altura, prefixo, lote)
     if "escala" in p:
         largura, altura = (max(256, round(v * p["escala"] / 8) * 8) for v in (largura, altura))
     if "checkpoint" in p:
@@ -3431,6 +3435,87 @@ def _prompt_h3image(nome):
     import pathlib
     arquivo = pathlib.Path(__file__).parent / "prompts_h3_image" / nome
     return arquivo.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _grafo_sensenova(p, prompt, negativo, seed, largura, altura, prefixo, lote=1):
+    """SenseNova U1.6 (ComfyUI 0.44+), modo simples do template image_sensenova_u16_t2i:
+    tarefa "image" (uma passada, sem o laco de autocorrecao) com a LoRA de 8 passos.
+    O canvas segue a proporcao pedida com `megapixels` de area, em multiplos de 32."""
+    w, h = _ph3_canvas(f"{largura}x{altura}", p["megapixels"])
+    w, h = (max(256, round(v / 32) * 32) for v in (w, h))
+    g = {
+        "ckpt": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": win(p["checkpoint"])}},
+        "lora": {"class_type": "LoraLoaderModelOnly",
+                 "inputs": {"model": ["ckpt", 0], "lora_name": win(p["lora"]), "strength_model": 1.0}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["ckpt", 1], "text": prompt}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["ckpt", 1], "text": negativo or ""}},
+        "refs": {"class_type": "HiDreamO1ReferenceImages",
+                 "inputs": {"positive": ["pos", 0], "negative": ["neg", 0]}},
+        "cond": {"class_type": "SenseNovaConditioning",
+                 "inputs": {"conditioning": ["refs", 0], "negative": ["refs", 1], "clip": ["ckpt", 1],
+                            "task": "image", "max_tokens": 1024}},
+        "latente": {"class_type": "EmptyHiDreamO1LatentImage",
+                    "inputs": {"width": w, "height": h, "batch_size": lote}},
+        "amostra": {"class_type": "KSampler",
+                    "inputs": {"model": ["lora", 0], "positive": ["cond", 0], "negative": ["cond", 2],
+                               "latent_image": ["latente", 0], "seed": seed, "steps": p["steps"],
+                               "cfg": p["cfg"], "sampler_name": p["sampler"],
+                               "scheduler": p["scheduler"], "denoise": 1.0}},
+        # Na tarefa "image" o latente e em pixels: VAEDecode comum, com o VAE do checkpoint
+        # (o Interleave Decode so serve para as tarefas com laco).
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["ckpt", 2]}},
+        "salva": {"class_type": "SaveImage", "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}},
+    }
+    if p.get("autocorrecao"):
+        _laco_sensenova(g, p, seed)
+    return g
+
+
+def _laco_sensenova(g, p, seed):
+    """Troca a passada unica pelo laco "self-correction" do template image_sensenova_u16_t2i.
+    A cada volta o SenseNovaConditioning olha a imagem anterior; quando se da por satisfeito,
+    devolve "nao precisa amostrar" e as voltas seguintes so repassam. O Interleave Decode
+    devolve a imagem de cada rodada; a ultima e a corrigida."""
+    for k in ("cond", "amostra", "decodifica"):
+        del g[k]
+    g.update({
+        "inicial": {"class_type": "CreateList",
+                    "inputs": {"inputs.input0": ["refs", 0], "inputs.input1": ["refs", 1]}},
+        "laco": {"class_type": "StartLoop",
+                 "inputs": {"mode": "simple", "mode.num_iterations": p["autocorrecao"], "cache_iterations": False,
+                            "initial_iteration_value": ["inicial", 0]}},
+        "l_pos": {"class_type": "GetItemFromList", "inputs": {"list": ["laco", 4], "index": 0}},
+        "l_neg": {"class_type": "GetItemFromList", "inputs": {"list": ["laco", 4], "index": 1}},
+        "l_amostra": {"class_type": "GetItemFromList", "inputs": {"list": ["laco", 4], "index": 2}},
+        "anterior": {"class_type": "ComfySwitchNode",
+                     "inputs": {"switch": ["laco", 1], "on_false": ["l_amostra", 0]}},
+        "cond": {"class_type": "SenseNovaConditioning",
+                 "inputs": {"conditioning": ["l_pos", 0], "negative": ["l_neg", 0], "clip": ["ckpt", 1],
+                            "task": "self-correction", "task.samples": ["anterior", 0], "max_tokens": 1024}},
+        "semente_base": {"class_type": "PrimitiveInt", "inputs": {"value": seed}},
+        "semente": {"class_type": "ComfyMathExpression",
+                    "inputs": {"expression": "a + b", "values.a": ["laco", 0], "values.b": ["semente_base", 0]}},
+        "amostra": {"class_type": "KSampler",
+                    "inputs": {"model": ["lora", 0], "positive": ["cond", 0], "negative": ["cond", 2],
+                               "latent_image": ["latente", 0], "seed": ["semente", 1], "steps": p["steps"],
+                               "cfg": p["cfg"], "sampler_name": p["sampler"],
+                               "scheduler": p["scheduler"], "denoise": 1.0}},
+        "se_amostra": {"class_type": "ComfySwitchNode",
+                       "inputs": {"switch": ["cond", 3], "on_true": ["amostra", 0]}},
+        "proxima": {"class_type": "CreateList",
+                    "inputs": {"inputs.input0": ["cond", 0], "inputs.input1": ["cond", 2],
+                               "inputs.input2": ["se_amostra", 0]}},
+        "fim": {"class_type": "EndLoop",
+                "inputs": {"accumulate": False, "output_value": ["proxima", 0],
+                           "next_iteration_value": ["proxima", 0],
+                           "terminations.termination0": ["cond", 1]}},
+        "f_cond": {"class_type": "GetItemFromList", "inputs": {"list": ["fim", 0], "index": 0}},
+        "f_amostra": {"class_type": "GetItemFromList", "inputs": {"list": ["fim", 0], "index": 2}},
+        "decodifica": {"class_type": "SenseNovaInterleaveDecode",
+                       "inputs": {"clip": ["ckpt", 1], "conditioning": ["f_cond", 0],
+                                  "samples": ["f_amostra", 0]}},
+    })
+    g["salva"]["inputs"]["images"] = ["decodifica", 1]
 
 
 def _grafo_h3image(p, prompt, seed, prefixo, largura=0, altura=0, refs=None):

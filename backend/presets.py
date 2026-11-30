@@ -208,6 +208,43 @@ SIMPLE = {
     # aguentar. O template deixa a reescrita do prompt DESLIGADA no texto para imagem (o app
     # ja tem o proprio "expandir prompt"); na edicao ela e ligada. 6 passos, CFG 1.
     # segundos_estimados: ainda NAO medido nesta maquina.
+    # Roda no SEGUNDO motor (ComfyUI 0.44+). Modo simples do template oficial
+    # image_sensenova_u16_t2i: tarefa "image" com a LoRA de 8 passos, sem o laco
+    # de autocorrecao nem a reescrita do prompt por LLM.
+    "sensenova": {
+        "rotulo": "SenseNova U1.6",
+        "descricao": "SenseNova U1.6 (8B), entende e gera imagem em 4 MP. Acerta texto na imagem.",
+        "checkpoint": "SenseNova/sensenova_u1.6_8b_mot_int8_convrot.safetensors",
+        "lora": "SenseNova/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors",
+        "encoder": "sensenova",
+        "megapixels": 4.0,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "zero_negative": False,
+        # Medido em 30/11/2026: ~30 s por imagem de 4 MP (a primeira, carregando, demora mais).
+        "segundos_estimados": 30,
+    },
+    # Mesmo modelo com o laco "self-correction" do template: gera, olha o resultado e
+    # refaz ate 5 vezes, parando sozinho quando fica satisfeito.
+    "sensenova_auto": {
+        "rotulo": "SenseNova U1.6 Self-correction",
+        "descricao": "SenseNova que revê a própria imagem e corrige até 5 vezes. Mais lento.",
+        "checkpoint": "SenseNova/sensenova_u1.6_8b_mot_int8_convrot.safetensors",
+        "lora": "SenseNova/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors",
+        "encoder": "sensenova",
+        "autocorrecao": 5,
+        "megapixels": 4.0,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "zero_negative": False,
+        # Medido em 30/11/2026: nos 3 testes o modelo aprovou a 1a imagem (~21 s);
+        # cada correcao a mais custa outra passada.
+        "segundos_estimados": 40,
+    },
     "h3image": {
         "rotulo": "MiniMax H3 Image",
         "descricao": "O modelo de imagem do MiniMax H3, aberto. Melhor entre 4 e 16 MP. Exige ComfyUI 0.46.",
@@ -1797,7 +1834,7 @@ MOTOR_DO_MODO = {
     "moss": "moss", "mossedit": "moss", "fibo2": "fibo2", "fibo2edit": "fibo2",
     "ph3image": "ph3", "ph3edit": "ph3", "h3image": "h3image", "h3imageedit": "h3image",
     "ideogram": "ideogram",
-    "boogu": "boogu", "ernie_turbo": "ernie_turbo", "ernie": "ernie", "pixeldit": "pixeldit",
+    "boogu": "boogu", "ernie_turbo": "ernie_turbo", "ernie": "ernie", "pixeldit": "pixeldit", "sensenova": "sensenova", "sensenova_auto": "sensenova",
     "trocar": "klein", "personagem": "klein",
     "instrucao": "mage", "qwen": "qwen", "luzref": "qwen",
     "estilo": "krea", "cabeca": "krea",
@@ -3113,7 +3150,7 @@ MAX_PIXELS_VIDEO_LOCAL = 1_100_000
 
 # Modos que rodam no segundo motor (ComfyUI v0.46.2, porta 8189).
 MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2edit",
-                       "ph3image", "ph3edit", "h3image", "h3imageedit"}
+                       "ph3image", "ph3edit", "h3image", "h3imageedit", "sensenova", "sensenova_auto"}
 
 # Nos RTX da NVIDIA (ComfyUI_Nvidia_VFX_Nodes), so no segundo motor. Nao sao
 # generativos: nao inventam detalhe. MEDIDO em 16/10/2026 num video do LTX 2.3

@@ -24,7 +24,7 @@ FAMILIAS_DO_MODELO = {
     "flux2dev": {"flux2dev"}, "hidream": {"hidream"}, "chroma": {"chroma", "flux1"},
     "sd35m": {"sd35m"}, "sd35l": {"sd35l"}, "sdxl": {"sdxl"}, "sd15": {"sd15"},
     "kandinsky5i": {"kandinsky5"},
-    "boogu": {"boogu"}, "ernie": {"ernie"}, "ernie_turbo": {"ernie"}, "pixeldit": {"pixeldit"},
+    "boogu": {"boogu"}, "ernie": {"ernie"}, "ernie_turbo": {"ernie"}, "pixeldit": {"pixeldit"}, "sensenova": {"sensenova"}, "sensenova_auto": {"sensenova"},
     "ph3image": {"minimax_h3"}, "h3image": {"minimax_h3_image"},
     "video:ltx": {"ltx22b"}, "video:ltx23": {"ltx22b"}, "video:minimax": {"minimax_h3"},
     "video:ltxv2b": {"ltx2b"}, "video:wan22_5b": {"wan5b"}, "video:wan21_13b": {"wan13b"},

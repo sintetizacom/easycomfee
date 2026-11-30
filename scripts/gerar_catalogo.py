@@ -59,6 +59,8 @@ REQ = {
     "flux2_klein": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "boogu": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "ernie": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
+    "sensenova": {"vram_min": 16, "vram_rec": 16, "ram_min": 32,
+                  "medido": M16 + " The 17.6 GB model spills into system RAM."},
     "pixeldit": {"vram_min": 8, "vram_rec": 8, "ram_min": 16, "medido": M16},
     "qwen21":{"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "qwen_edit": {"vram_min": 16, "vram_rec": 24, "ram_min": 48, "medido": M16 + " The 20.5 GB model spills into system RAM.",
@@ -319,6 +321,14 @@ pacote("ernie", "ERNIE Image", "imagem", "Baidu ERNIE Image: Turbo (8 steps) and
     ("diffusion_models", "Ernie/ernie-image.safetensors", ER, "diffusion_models/ernie-image.safetensors", True, "ERNIE Image (full)"),
     ("text_encoders", "Ernie/ministral-3-3b.safetensors", ER, "text_encoders/ministral-3-3b.safetensors", False, "Ministral 3 3B"),
     ("vae", "Flux2/flux2-vae.safetensors", ER, "vae/flux2-vae.safetensors", False, "FLUX 2 VAE"),
+])
+
+SN = "Comfy-Org/SenseNova-U1"
+pacote("sensenova", "SenseNova U1.6", "imagem",
+       "SenseNova U1.6 (8B MoT): unified model that understands and draws images, here in 8 steps with the official LoRA. Needs ComfyUI 0.44 or newer.",
+       16, ["image SenseNova U1.6", "image with self-correction (SenseNova)"], [
+    ("checkpoints", "SenseNova/sensenova_u1.6_8b_mot_int8_convrot.safetensors", SN, "checkpoints/sensenova_u1.6_8b_mot_int8_convrot.safetensors", False, "SenseNova U1.6 8B (int8)"),
+    ("loras", "SenseNova/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors", SN, "loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors", False, "8-step LoRA"),
 ])
 
 PD = "Comfy-Org/PixelDiT"

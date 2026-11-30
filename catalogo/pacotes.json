@@ -1592,6 +1592,54 @@
    ]
   },
   {
+   "id": "sensenova",
+   "nome": "SenseNova U1.6",
+   "tipo": "imagem",
+   "descricao": "SenseNova U1.6 (8B MoT): unified model that understands and draws images, here in 8 steps with the official LoRA. Needs ComfyUI 0.44 or newer.",
+   "vram_min_gb": 16,
+   "modos": [
+    "image SenseNova U1.6",
+    "image with self-correction (SenseNova)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 16,
+    "ram_min": 32,
+    "medido": "Measured on a 16 GB card. The 17.6 GB model spills into system RAM."
+   },
+   "licenca": {
+    "nome": "apache-2.0",
+    "url": "https://huggingface.co/Comfy-Org/SenseNova-U1"
+   },
+   "arquivos": [
+    {
+     "arquivo": "sensenova_u1.6_8b_mot_int8_convrot.safetensors",
+     "pasta": "checkpoints",
+     "subpasta": "SenseNova",
+     "repo": "Comfy-Org/SenseNova-U1",
+     "caminho": "checkpoints/sensenova_u1.6_8b_mot_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "SenseNova U1.6 8B (int8)",
+     "tamanho": 17628895236,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors",
+     "pasta": "loras",
+     "subpasta": "SenseNova",
+     "repo": "Comfy-Org/SenseNova-U1",
+     "caminho": "loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "8-step LoRA",
+     "tamanho": 814855596,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
    "id": "pixeldit",
    "nome": "PixelDiT",
    "tipo": "imagem",
