@@ -283,7 +283,7 @@ class PedidoGeracao(Pedido):
     idioma_referencia_voz: str = Field("Portuguese", pattern="^(Portuguese|English|Spanish|German|Italian|French|Japanese|Chinese|Korean)$")
     modo_voz: str = Field("narrar", pattern="^(narrar|criar|clonar|limpar)$")
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
-    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish)$")
+    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
     modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy)$")
     textura_3d: bool = True
@@ -962,7 +962,7 @@ async def _montar(tarefa: Tarefa):
     if p.modelo == "voz":
         tarefa.largura = tarefa.altura = 0
         tarefa.prompt_final = p.prompt
-        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish"):
+        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen"):
             if not comfy.na_nuvem():
                 raise ValueError("This voice tool runs on Comfy Cloud: switch the engine to Comfy Cloud.")
             if p.modo_voz == "limpar":
@@ -971,6 +971,8 @@ async def _montar(tarefa: Tarefa):
                 return voz.grafo_breeze(p, seed)
             if p.modelo_voz == "fish":
                 return voz.grafo_fish(p, seed)
+            if p.modelo_voz == "heygen":
+                return voz.grafo_heygen(p, seed)
             return voz.grafo_elevenlabs(p, seed)
         return voz.grafo_nuvem(p, seed) if comfy.na_nuvem() else voz.grafo(p, seed)
 
@@ -3150,7 +3152,7 @@ def _eh_api(p: PedidoGeracao) -> bool:
         p.modelo == "reluz" and p.metodo_luz == "nuvem") or (p.modelo == "avatar" and p.modelo_avatar in avatar.API) or (
         p.modelo == "genjutsu" and not genjutsu.MODELOS[p.modelo_genjutsu]["aberto"]) or (
         p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_API_VIDEO) or (
-        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish") or p.modo_voz == "limpar")) or (
+        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen") or p.modo_voz == "limpar")) or (
         p.modelo == "modelo3d") or (
         p.modelo == "musica" and bool(musica.MODELOS.get(p.modelo_musica, {}).get("api"))) or (
         p.modelo == "video" and (p.modelo_video in presets.VIDEO_API
@@ -4407,11 +4409,13 @@ async def gerar(pedido: PedidoGeracao):
             raise HTTPException(400, "ElevenLabs narrates with its ready voices, up to 5,000 characters.")
         if pedido.modelo_voz == "breeze" and (pedido.modo_voz not in ("criar", "clonar") or len(pedido.prompt) > 1000):
             raise HTTPException(400, "Breeze designs a voice or clones one, up to 1,000 characters.")
+        if pedido.modelo_voz == "heygen" and (pedido.modo_voz != "clonar" or len(pedido.prompt) > 5000):
+            raise HTTPException(400, "HeyGen Voice only clones a recording, with up to 5000 characters of text.")
         if pedido.modelo_voz == "fish" and pedido.modo_voz == "criar":
             raise HTTPException(400, "Fish Audio narrates with a random voice or clones one from a recording.")
         if pedido.modo_voz == "limpar" and not pedido.referencia_voz:
             raise HTTPException(400, "Envie a gravação a limpar.")
-        if pedido.modo_voz == "clonar" and pedido.modelo_voz in ("breeze", "fish") and not pedido.referencia_voz:
+        if pedido.modo_voz == "clonar" and pedido.modelo_voz in ("breeze", "fish", "heygen") and not pedido.referencia_voz:
             raise HTTPException(400, "Envie a referência de voz.")
         if pedido.modo_voz == "clonar" and (not pedido.referencia_voz
                                             or (not pedido.transcricao_voz.strip() and not comfy.na_nuvem())):

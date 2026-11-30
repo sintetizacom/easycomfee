@@ -195,6 +195,19 @@ def grafo_fish(p, seed):
     return g
 
 
+def grafo_heygen(p, seed):
+    """HeyGen Voice 1.0 (Comfy Cloud): clona a voz de uma gravacao e fala o texto com ela.
+    So clona: a narracao com vozes da biblioteca exige o id de uma voz da HeyGen.
+    No lido da nuvem em 30/11/2026."""
+    return {"amostra": {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_voz}},
+            "fala": {"class_type": "HeyGenVoiceCloneTextToSpeechNode", "inputs": {
+                "model": "heygen-voice-1", "model.audio": ["amostra", 0], "model.text": p.prompt.strip()[:5000],
+                "model.language": p.idioma_voz, "model.expressiveness_boost": 0.5,
+                "model.recording_language": "auto", "model.similarity": "max",
+                "model.remove_background_noise": True, "model.seed": seed % 2147483647}},
+            "salva": {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}}
+
+
 def grafo_isolar(p):
     """Tira o ruido de fundo de uma gravacao e deixa so a voz (ElevenLabs Audio Isolation)."""
     return {"amostra": {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_voz}},

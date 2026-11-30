@@ -99,16 +99,18 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
   const eleven = naNuvem && modeloNuvem === 'elevenlabs'
   const breeze = naNuvem && modeloNuvem === 'breeze'
   const fish = naNuvem && modeloNuvem === 'fish'
+  const heygen = naNuvem && modeloNuvem === 'heygen'
   const limpar = modo === 'limpar'
   // Cada modelo de API so tem alguns modos: ao escolher, a tela vai para um que ele tenha.
   useEffect(() => {
     if (breeze && modo === 'narrar') setModo('criar')
     else if (fish && modo === 'criar') setModo('narrar')
-  }, [breeze, fish, modo])
+    else if (heygen && modo !== 'clonar' && modo !== 'limpar') setModo('clonar')
+  }, [breeze, fish, heygen, modo])
   // Limite de texto de cada modelo (o servidor recusa acima disso).
-  const maxTexto = breeze ? 1000 : eleven ? 5000 : MAX_TEXTO
+  const maxTexto = breeze ? 1000 : eleven || heygen ? 5000 : MAX_TEXTO
   const [vozEleven, setVozEleven] = useState('Roger')
-  const escolher = useEscolha((id) => { if (id === 'qwen3tts' || id === 'elevenlabs' || id === 'breeze' || id === 'fish') setModeloNuvem(id) })
+  const escolher = useEscolha((id) => { if (id === 'qwen3tts' || id === 'elevenlabs' || id === 'breeze' || id === 'fish' || id === 'heygen') setModeloNuvem(id) })
 
   // Narrate local com voz pronta = Voice Design com as tags e a seed dela.
   const pronta = modo === 'narrar' && !naNuvem ? VOZES_LOCAIS.find((v) => v.id === vozLocal && v.tags) : undefined
@@ -120,6 +122,9 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
   } : breeze ? {
     modelo: 'voz', modelo_voz: 'breeze', modo_voz: modo, prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
     instrucao_voz: modo === 'criar' ? instrucao.trim() : '', referencia_voz: modo === 'clonar' ? ref?.nome ?? '' : '',
+  } : heygen ? {
+    modelo: 'voz', modelo_voz: 'heygen', modo_voz: 'clonar', prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
+    referencia_voz: ref?.nome ?? '',
   } : fish ? {
     modelo: 'voz', modelo_voz: 'fish', modo_voz: modo, prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
     referencia_voz: modo === 'clonar' ? ref?.nome ?? '' : '',
@@ -144,9 +149,9 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
     setCaps(null)
     fetch('/api/voz').then((r) => r.json()).then(setCaps).catch(() => setCaps(null))
   }, [naNuvem])
-  const semMotor = !eleven && !breeze && !fish && !limpar && !!caps && (!caps.disponivel || (modo === 'criar' && caps.design === false))
+  const semMotor = !eleven && !breeze && !fish && !heygen && !limpar && !!caps && (!caps.disponivel || (modo === 'criar' && caps.design === false))
   // Quais modos cada modelo de API aceita; "limpar" so existe na nuvem.
-  const modoNaoSuportado = (eleven && modo !== 'narrar') || (breeze && modo === 'narrar') || (fish && modo === 'criar') || (limpar && !naNuvem)
+  const modoNaoSuportado = (eleven && modo !== 'narrar') || (breeze && modo === 'narrar') || (fish && modo === 'criar') || (heygen && modo !== 'clonar') || (limpar && !naNuvem)
   const pronto = limpar ? naNuvem && !!ref : !semMotor && !modoNaoSuportado && !!texto.trim() && (modo !== 'criar' || !!instrucao.trim())
     && (modo !== 'clonar' || (!!ref && (naNuvem || !!transcricao.trim())))
   // O que falta para o Generate ligar (antes ficava desligado sem dizer por que).
@@ -154,6 +159,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
     : limpar ? (!naNuvem ? 'Cleaning a recording runs on Comfy Cloud.' : !ref ? 'Add the recording to clean.' : null)
     : breeze && modo === 'narrar' ? 'Breeze needs a voice: switch to Design a voice or Clone a voice.'
     : fish && modo === 'criar' ? 'Fish Audio narrates with a random voice or clones a recording: switch to Narrate or Clone a voice.'
+    : heygen && modo !== 'clonar' ? 'HeyGen Voice clones a recording: switch to Clone a voice.'
     : eleven && modo !== 'narrar' ? 'ElevenLabs only narrates with its ready voices: switch to Narrate, or pick Qwen3-TTS.'
     : modo === 'criar' && !instrucao.trim() ? 'Describe the voice (or pick an example) to design it.'
     : modo === 'clonar' && !ref ? 'Add a voice sample to clone.'
@@ -306,7 +312,8 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
               { id: 'qwen3tts', rotulo: 'Qwen3-TTS', soNuvem: true },
               { id: 'elevenlabs', rotulo: 'ElevenLabs v3 (API)', soNuvem: true },
               { id: 'breeze', rotulo: 'Breeze TTS 2 (API)', soNuvem: true },
-              { id: 'fish', rotulo: 'Fish Audio S2.1 (API)', soNuvem: true }]} />
+              { id: 'fish', rotulo: 'Fish Audio S2.1 (API)', soNuvem: true },
+              { id: 'heygen', rotulo: 'HeyGen Voice 1.0 (API)', soNuvem: true }]} />
           </select></label>
           <label className="hf-campo"><span>Language</span><select className="hf-select" value={idioma} onChange={(e) => setIdioma(e.target.value)} aria-label="Language">
             {IDIOMAS.map((i) => <option key={i}>{i}</option>)}
