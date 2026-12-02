@@ -12,6 +12,8 @@ const MODELOS = [
     dica: 'Clones each speaker’s voice and syncs the lips to the translation. Needs clips with real speech; very short clips (a few seconds) may be refused.' },
   { id: 'dub_heygen', rotulo: 'HeyGen Video Translate', frase: 'Clones the voice and redraws the mouth', etiquetas: ['Speed mode', 'Short clips ok'],
     dica: 'Clones the original voice and re-animates the mouth. Speed mode.' },
+  { id: 'dub_seed', rotulo: 'ByteDance Seed Audio 1.5', frase: 'Translates the speech and keeps music and effects', etiquetas: ['Keeps the voices', 'No lip redraw'],
+    dica: 'Translates the speech into the new language in the same voices and keeps the background music and sound effects. The mouth is not redrawn. 4 s to 6 min.' },
 ]
 
 export default function DublarVideo({ ferramentas }: { ferramentas: React.ReactNode }) {

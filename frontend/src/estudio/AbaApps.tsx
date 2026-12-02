@@ -371,7 +371,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const escolherAmpliar = useEscolha(setEscolhaAmpliar)
   // Foley: o som do LTX (sua placa) ou, na Comfy Cloud, efeitos (Mirelo) ou musica (Sonilo) para o video.
   const [escolhaFoley, setEscolhaFoley] = useState('ltxfoley')
-  const modeloFoley = naNuvem ? (['mirelo', 'sonilo'].includes(escolhaFoley) ? escolhaFoley : 'mirelo') : 'ltxfoley'
+  const modeloFoley = naNuvem ? (['mirelo', 'sonilo', 'seedaudio_video'].includes(escolhaFoley) ? escolhaFoley : 'mirelo') : 'ltxfoley'
   const somApi = app?.id === 'foley' && modeloFoley !== 'ltxfoley'
   const escolherFoley = useEscolha(setEscolhaFoley)
   // Green screen (Bria): so na Comfy Cloud; a cor do fundo.
@@ -646,7 +646,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const bloqueado = naNuvem && !!app && SO_LOCAL.has(app.id) && !ampliarApi && !somApi && !hdrApi
   const soNuvem = (chromaApi || fundoApi || estenderApi || audioApi || apagarApi) && !naNuvem
   const semPlaca = app?.id === 'maquete' && !naNuvem && teto === null
-  const pronto = app && !bloqueado && !soNuvem && !semPacote && !semPlaca && (!precisaVideo || video) && (!app.imagem || app.imagemOpcional || imagem) && (!apagarApi || !!mascara) && (!app.textoObrigatorio || somApi || !!texto.trim())
+  const pronto = app && !bloqueado && !soNuvem && !semPacote && !semPlaca && (!precisaVideo || video) && (!app.imagem || app.imagemOpcional || imagem) && (!apagarApi || !!mascara) && (!app.textoObrigatorio || (somApi && modeloFoley !== 'seedaudio_video') || !!texto.trim())
 
   const custo = useCusto(!app || bloqueado || soNuvem ? null : apagarApi
     ? { modelo: 'limpar_video', metodo_video: 'apagar_bria', prompt: '', proporcao: '1:1',
@@ -963,7 +963,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
           </div>}
           {!ehMapa && !app.semTexto && !(app.id === 'maquete' && modoMaquete === 'avancado') && <><textarea aria-label="Prompt" maxLength={MAX_PROMPT} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1}
             placeholder={app.dica ?? 'Optional: describe what you want to see…'} /><Contador texto={texto} limite={MAX_PROMPT} /></>}
-          {somApi && <p className="hf-dica">{modeloFoley === 'mirelo' ? 'Mirelo makes sound effects synced to the video (speech is kept).' : 'Sonilo composes music that fits the video.'} Comfy Cloud, credits: the cost shows on the button. Text is optional.</p>}
+          {somApi && <p className="hf-dica">{modeloFoley === 'mirelo' ? 'Mirelo makes sound effects synced to the video (speech is kept). Text is optional.' : modeloFoley === 'sonilo' ? 'Sonilo composes music that fits the video. Text is optional.' : 'Seed Audio voices the video: speech timed to the picture, with ambience and music. Put the words in quotes and describe the voice and sounds outside them, e.g. A calm man, rain outside: "We should go home."'} Comfy Cloud, credits: the cost shows on the button.</p>}
           {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '4k' ? '4K' : 'Full HD') : 'Full HD'}, no 2 s limit. The cost shows on the button.</p>}
           {expandirApi && metodoExp === 'reframe_ltx' && <p className="hf-dica">LTX Reframe keeps the video centered and invents the new edges in 1080p. It does not use the text.</p>}
           {ehMapa && <p className="hf-dica">Up to the first 20 seconds of the video. EXR keeps the real depth values (32-bit, Z channel), one file per frame.</p>}
@@ -989,6 +989,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
                   <optgroup label="Comfy Cloud · credits">
                     <option value="nuvem:mirelo">Mirelo SFX (sound effects)</option>
                     <option value="nuvem:sonilo">Sonilo (music for the video)</option>
+                    <option value="nuvem:seedaudio_video">ByteDance Seed Audio 1.5 (speech, sound and music)</option>
                   </optgroup>
                 </select>
               </label>

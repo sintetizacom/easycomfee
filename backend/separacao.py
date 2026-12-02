@@ -112,14 +112,29 @@ def grafo_plenio(entrada: str) -> dict:
     return g
 
 
+# Seed Audio 1.5 (Comfy Cloud, creditos): voz, efeitos e musica. Melhor em dialogo e filmes;
+# musicas costumam ser recusadas pelo filtro da ByteDance. Lido da nuvem em 01/12/2026.
+FAIXAS_SEED = {"vocals": "Voz", "effects": "Efeitos", "music": "Música"}
+
+
+def grafo_seed(entrada: str, seed: int = 42) -> dict:
+    g = {"entrada": {"class_type": "LoadAudio", "inputs": {"audio": entrada}},
+         "separa": {"class_type": "ByteDanceSeedAudio15StemSeparation",
+                    "inputs": {"audio": ["entrada", 0], "seed": seed % 2147483647}}}
+    for i, faixa in enumerate(FAIXAS_SEED):
+        g[f"salva_{faixa}"] = {"class_type": "SaveAudio", "inputs": {
+            "audio": ["separa", i], "filename_prefix": f"_separar/{faixa}"}}
+    return g
+
+
 async def gravar_plenio(saidas: dict, ler, destino: pathlib.Path, base: str,
-                        formato: str = "flac"):
+                        formato: str = "flac", faixas: dict | None = None):
     """As faixas que o grafo salvou, renomeadas em `destino` (e em MP3, se pedido).
     `ler(nome, subpasta)` devolve os bytes de um arquivo de saida do motor."""
     destino.mkdir(parents=True, exist_ok=True)
     seguro = re.sub(r'[<>:"/\|?*]+', "_", base).strip() or "musica"
     feitos = []
-    for chave, faixa in FAIXAS_PLENIO.items():
+    for chave, faixa in (faixas or FAIXAS_PLENIO).items():
         audio = (saidas.get(f"salva_{chave}") or {}).get("audio") or []
         if not audio:
             continue

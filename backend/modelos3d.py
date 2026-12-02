@@ -24,7 +24,7 @@ ANIMACOES = [("0", "None"), ("rig", "Rig only (skeleton)"), ("preset:idle", "Idl
              ("preset:biped:victory_celebration", "Victory"), ("preset:quadruped:walk", "Walk (four legs)")]
 
 _TRIPO_AJUSTES = [
-    _sel("versao", "Version", [("v3.1-20260211", "3.1 (newest)"), ("v3.0-20250812", "3.0"), ("v2.5-20250123", "2.5")], "v3.1-20260211"),
+    _sel("versao", "Version", [("v3.5-20261108", "3.5 (newest)"), ("v3.1-20260211", "3.1"), ("v3.0-20250812", "3.0")], "v3.5-20261108"),
     _sel("geometria", "Geometry", [("standard", "Standard"), ("detailed", "Detailed")], "standard", "Detailed costs more."),
     _sel("textura_qualidade", "Texture quality", [("standard", "Standard"), ("detailed", "HD"), ("extreme", "8K")], "standard"),
     _sel("faces", "Face limit", [("-1", "Automatic"), ("10000", "10K"), ("50000", "50K"), ("200000", "200K"), ("500000", "500K")], "-1",
@@ -43,19 +43,21 @@ _TRIPO_AJUSTES = [
 ]
 
 MODELOS = {
-    "tripo": {"rotulo": "Tripo 3.1", "no": "TripoImageToModelNodeV2", "saida_glb": 1, "modos": ["imagem", "vistas"], "no_vistas": "TripoMultiviewToModelNode", "saida_vistas": 2,
+    "tripo": {"rotulo": "Tripo 3.5", "no": "TripoImageToModelNodeV2", "saida_glb": 1, "modos": ["imagem", "vistas"], "no_vistas": "TripoMultiviewToModelNode", "saida_vistas": 2,
               "resumo": "Fast all-rounder with PBR textures.", "pontos": ["Fastest", "Cheapest", "Low-poly option"],
               "ajustes": _TRIPO_AJUSTES},
     # Texto -> 3D (sem imagem): o mesmo Tripo, com o no de texto.
-    "tripo_texto": {"rotulo": "Tripo 3.1", "no": "TripoTextToModelNodeV2", "saida_glb": 1, "modos": ["texto"], "texto": True,
+    "tripo_texto": {"rotulo": "Tripo 3.5", "no": "TripoTextToModelNodeV2", "saida_glb": 1, "modos": ["texto"], "texto": True,
                     "resumo": "Describe the object and Tripo builds it. No image needed.", "pontos": ["No image", "Fast"],
                     "ajustes": _TRIPO_AJUSTES},
     # Hunyuan 3D (Tencent): imagem -> GLB; "Normal" (com textura) ou "Geometry" (so a forma).
-    "tencent": {"rotulo": "Hunyuan 3D", "no": "TencentImageToModelNode", "saida_glb": 1, "modos": ["imagem", "vistas"], "saida_vistas": 1,
+    "tencent": {"rotulo": "Hunyuan 3D 3.6", "no": "TencentImageToModelNode", "saida_glb": 1, "modos": ["imagem", "vistas"], "saida_vistas": 1,
                 "resumo": "Tencent's model: detailed geometry, optional PBR.", "pontos": ["Detailed shape", "Up to 1.5M faces"],
                 "ajustes": [
-                    _sel("versao", "Version", [("3.1", "3.1"), ("3.0", "3.0")], "3.1"),
+                    # 3.6: no proprio (TencentHunyuan3D36ImageToModelNode), lido da nuvem em 01/12/2026.
+                    _sel("versao", "Version", [("3.6", "3.6 (newest)"), ("3.1", "3.1"), ("3.0", "3.0")], "3.6"),
                     _sel("faces", "Face count", [("100000", "100K"), ("300000", "300K"), ("500000", "500K"), ("1000000", "1M"), ("1500000", "1.5M")], "500000"),
+                    _sel("textura_resolucao", "Texture size", [("2k", "2K"), ("4k", "4K"), ("8k", "8K")], "4k", "Version 3.6 only."),
                     _chave("pbr", "PBR materials", False),
                 ]},
     # Rodin Gen-2.5 (Hyper3D): imagem -> GLB.
@@ -239,6 +241,18 @@ def grafo(modelo, imagem, texturizar=True, seed=42, prefixo="editor/modelo3d", p
             "texture_mode": "Default", "TAPose": aj["pose_t"], "hd_texture": aj["hd"], "texture_delight": aj["sem_luz"],
             "use_original_alpha": False, "addon_highpack": False, "bbox_width": 0, "bbox_height": 0,
             "bbox_length": 0, "height_cm": 0}}
+    elif modelo == "tencent" and aj["versao"] == "3.6":
+        entrada = {"image": ["imagem", 0], "face_count": int(aj["faces"]), "seed": seed32}
+        if texturizar:
+            entrada.update({"generate_type": "Normal", "generate_type.texture_resolution": aj["textura_resolucao"],
+                            "generate_type.pbr": aj["pbr"], "generate_type.bake_lighting": False})
+        else:
+            entrada["generate_type"] = "Geometry"
+        for k, ent in (("esquerda", "image_left"), ("direita", "image_right"), ("costas", "image_back")):
+            if k in extras:
+                entrada[ent] = ref(k)
+        g["gera"] = {"class_type": "TencentHunyuan3D36ImageToModelNode", "inputs": entrada}
+        saida = 0
     elif modelo == "tencent":
         entrada = {"model": aj["versao"], "image": ["imagem", 0], "face_count": int(aj["faces"]), "seed": seed32}
         if texturizar:

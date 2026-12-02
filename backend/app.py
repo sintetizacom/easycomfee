@@ -283,7 +283,7 @@ class PedidoGeracao(Pedido):
     idioma_referencia_voz: str = Field("Portuguese", pattern="^(Portuguese|English|Spanish|German|Italian|French|Japanese|Chinese|Korean)$")
     modo_voz: str = Field("narrar", pattern="^(narrar|criar|clonar|limpar)$")
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
-    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen)$")
+    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
     modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo)$")
     textura_3d: bool = True
@@ -309,7 +309,7 @@ class PedidoGeracao(Pedido):
     # Separar faixas: a musica vem da galeria (id) ou de um envio (refaudio_).
     separar_item: int = 0
     referencia_separar: str = ""
-    modo_separar: str = Field("plenio", pattern="^(plenio|4|6|voz)$")
+    modo_separar: str = Field("plenio", pattern="^(plenio|seed|4|6|voz)$")
     formato_separar: str = Field("flac", pattern="^(flac|mp3)$")
     # Trocar voz (Applio/RVC): a musica vem como na separacao (separar_item
     # ou referencia_separar), a voz e um modelo treinado, o tom em semitons.
@@ -962,7 +962,7 @@ async def _montar(tarefa: Tarefa):
     if p.modelo == "voz":
         tarefa.largura = tarefa.altura = 0
         tarefa.prompt_final = p.prompt
-        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen"):
+        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio"):
             if not comfy.na_nuvem():
                 raise ValueError("This voice tool runs on Comfy Cloud: switch the engine to Comfy Cloud.")
             if p.modo_voz == "limpar":
@@ -973,6 +973,8 @@ async def _montar(tarefa: Tarefa):
                 return voz.grafo_fish(p, seed)
             if p.modelo_voz == "heygen":
                 return voz.grafo_heygen(p, seed)
+            if p.modelo_voz == "seedaudio":
+                return voz.grafo_seed(p, seed)
             return voz.grafo_elevenlabs(p, seed)
         return voz.grafo_nuvem(p, seed) if comfy.na_nuvem() else voz.grafo(p, seed)
 
@@ -2280,11 +2282,20 @@ async def separar_faixas(tarefa: Tarefa):
     else:
         entrada = ENTRADA_DO_MOTOR / p.referencia_separar
         # A aba Music manda o nome do arquivo enviado no prompt.
-        base = (pathlib.Path(p.prompt).stem.strip() if p.modo_separar == "plenio" else "") or "Áudio enviado"
+        base = (pathlib.Path(p.prompt).stem.strip() if p.modo_separar in ("plenio", "seed") else "") or "Áudio enviado"
     if not entrada.exists():
         raise RuntimeError("O arquivo da música não foi encontrado no disco.")
 
-    if p.modo_separar == "plenio":
+    if p.modo_separar == "seed":
+        # Comfy Cloud (Seed Audio 1.5): voz, efeitos e musica.
+        nome = await comfy.enviar_imagem(f"refaudio_separar{entrada.suffix}", entrada.read_bytes())
+        tarefa.detalhe = "separando as faixas na Comfy Cloud"
+        await anunciar(tarefa)
+        saidas = await comfy.executar(separacao.grafo_seed(nome, int(time.time())))
+        feitos = await separacao.gravar_plenio(
+            saidas, lambda n, sub: comfy.imagem(n, sub, "output"),
+            SAIDA_DO_MOTOR / "faixas", base, formato=p.formato_separar, faixas=separacao.FAIXAS_SEED)
+    elif p.modo_separar == "plenio":
         # Pelo ComfyUI (segundo motor, ja escolhido em _executar).
         nome = await comfy.enviar_imagem(f"refaudio_separar{entrada.suffix}", entrada.read_bytes())
         tarefa.detalhe = "separando as faixas"
@@ -3152,7 +3163,7 @@ def _eh_api(p: PedidoGeracao) -> bool:
         p.modelo == "reluz" and p.metodo_luz == "nuvem") or (p.modelo == "avatar" and p.modelo_avatar in avatar.API) or (
         p.modelo == "genjutsu" and not genjutsu.MODELOS[p.modelo_genjutsu]["aberto"]) or (
         p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_API_VIDEO) or (
-        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen") or p.modo_voz == "limpar")) or (
+        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio") or p.modo_voz == "limpar")) or (
         p.modelo == "modelo3d") or (
         p.modelo == "musica" and bool(musica.MODELOS.get(p.modelo_musica, {}).get("api"))) or (
         p.modelo == "video" and (p.modelo_video in presets.VIDEO_API
@@ -3187,6 +3198,14 @@ async def estimar(p: PedidoGeracao):
     if p.modelo not in _modelos_conhecidos():
         raise HTTPException(400, f"Unknown model: {p.modelo}")
     global MOTOR_CARREGADO
+    if p.modelo == "separar" and p.modo_separar == "seed":
+        # Seed Audio 1.5: US$ 0,2145 por minuto do audio enviado (price_badge do no, 01/12/2026).
+        try:
+            minutos = await avatar.duracao_audio(p.referencia_separar) / 60
+        except Exception:
+            minutos = 3.0
+        usd = round(0.2145 * max(minutos, 2 / 60), 4)
+        return {"tipo": "api", "min": usd, "max": usd}
     if _eh_api(p):
         antes = MOTOR_CARREGADO
         so_estimando = comfy.SO_ESTIMANDO.set(True)
@@ -3216,14 +3235,17 @@ async def estimar(p: PedidoGeracao):
             except Exception:
                 fala = 10.0
             faixa = (faixa[0] * fala, faixa[1] * fala)
-        if faixa is not None and p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_LTX_API_POR_SEGUNDO:
-            # O preco do LTX por API e por segundo do video de origem.
+        if faixa is not None and p.modelo == "limpar_video" and (
+                p.metodo_video in presets.METODOS_LTX_API_POR_SEGUNDO or p.metodo_video in presets.METODOS_POR_MINUTO):
+            # O preco do LTX por API e por segundo do video de origem; o do Seed Audio, por minuto.
             try:
                 caminho = _video_de_referencia(p.referencias[0])
                 dur = (await asyncio.to_thread(
                     lambda: miniaturas.dados_do_video(pathlib.Path(caminho).read_bytes())))["duracao"] or 5.0
             except Exception:
                 dur = 5.0
+            if p.metodo_video in presets.METODOS_POR_MINUTO:
+                dur = dur / 60
             faixa = (faixa[0] * dur, faixa[1] * dur)
         if faixa is None and p.modelo == "limpar_video" and p.metodo_video == "topaz":
             # O no do Topaz informa o preco em TEXTO (creditos por quadro de origem), que o avaliador
@@ -4313,7 +4335,10 @@ async def gerar(pedido: PedidoGeracao):
     if pedido.modelo == "separar":
         if pedido.modo_separar == "plenio" and comfy.na_nuvem():
             raise HTTPException(400, "Split into stems runs on your GPU: switch to Local.")
-        caps = (separacao.plenio_disponivel() if pedido.modo_separar == "plenio"
+        if pedido.modo_separar == "seed" and not comfy.na_nuvem():
+            raise HTTPException(400, "Seed Audio runs on Comfy Cloud: switch the engine to Comfy Cloud.")
+        caps = ({"disponivel": True, "motivo": ""} if pedido.modo_separar == "seed"
+                else separacao.plenio_disponivel() if pedido.modo_separar == "plenio"
                 else separacao.disponivel())
         if not caps["disponivel"]:
             raise HTTPException(503, caps["motivo"])
@@ -4424,7 +4449,9 @@ async def gerar(pedido: PedidoGeracao):
             raise HTTPException(400, "Fish Audio narrates with a random voice or clones one from a recording.")
         if pedido.modo_voz == "limpar" and not pedido.referencia_voz:
             raise HTTPException(400, "Envie a gravação a limpar.")
-        if pedido.modo_voz == "clonar" and pedido.modelo_voz in ("breeze", "fish", "heygen") and not pedido.referencia_voz:
+        if pedido.modelo_voz == "seedaudio" and len(pedido.prompt) > 5000:
+            raise HTTPException(400, "Seed Audio takes up to 5,000 characters.")
+        if pedido.modo_voz == "clonar" and pedido.modelo_voz in ("breeze", "fish", "heygen", "seedaudio") and not pedido.referencia_voz:
             raise HTTPException(400, "Envie a referência de voz.")
         if pedido.modo_voz == "clonar" and (not pedido.referencia_voz
                                             or (not pedido.transcricao_voz.strip() and not comfy.na_nuvem())):

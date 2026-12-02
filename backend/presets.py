@@ -2866,6 +2866,21 @@ VIDEO_API.update({
         imagem=dict(no="Vidu4ImageToVideoNode", campos={"model": "Vidu Q4 Preview"}, prompt="model.prompt",
                     seed="model.seed", res=("model.resolution", ["540p", "720p", "1080p", "2K", "4K"]),
                     dur=("model.duration", "int", 3, 16), audio="model.audio", img="image")),
+    # MAGI-2 (Sand AI), lido da nuvem em 01/12/2026, nao gerado: 1080p, 4 a 30 s, com som.
+    "magi2": _vid(
+        "MAGI-2", ["texto", "imagem", "primeiro_ultimo", "referencia"], ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+        ["1080p"], 4, 30, max_referencias=10,
+        texto=dict(no="Magi2TextToVideoApi", campos={"resolution": "1080p"}, prompt="prompt", seed="seed",
+                   ar=("aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]), dur=("duration", "int", 4, 30),
+                   audio="generate_audio"),
+        imagem=dict(no="Magi2ImageToVideoApi", campos={"resolution": "1080p", "aspect_ratio": "auto"}, prompt="prompt",
+                    seed="seed", dur=("duration", "int", 4, 30), audio="generate_audio", img="first_frame"),
+        primeiro_ultimo=dict(no="Magi2ImageToVideoApi", campos={"resolution": "1080p", "aspect_ratio": "auto"},
+                             prompt="prompt", seed="seed", dur=("duration", "int", 4, 30), audio="generate_audio",
+                             img="first_frame", fim="last_frame"),
+        referencia=dict(no="Magi2ReferenceToVideoApi", campos={"resolution": "1080p"}, prompt="prompt", seed="seed",
+                        ar=("aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]), dur=("duration", "int", 4, 30),
+                        audio="generate_audio", ref=("reference_images", "image_{}"))),
     # Nos lidos da nuvem em 30/11/2026; ainda nao gerados de verdade.
     # Creatify Boreal-H3: texto, primeiro quadro (e ultimo) ou ate 9 referencias.
     "boreal_h3": _vid(
@@ -3236,10 +3251,13 @@ METODOS_API_VIDEO = {"flashvsr": "WavespeedFlashVSRNode", "topaz": "TopazVideoEn
                      # LTX API Upscale: 1080p ou 4K (cobra por segundo do video).
                      "ltx_up": "LtxApiVideoUpscale",
                      # Som para o video (o video original fica, o audio vem do no): efeitos ou musica.
-                     "mirelo": "MireloVideoToSFX", "sonilo": "SoniloVideoToMusic"}
-METODOS_SOM_VIDEO = {"mirelo", "sonilo"}
+                     "mirelo": "MireloVideoToSFX", "sonilo": "SoniloVideoToMusic",
+                     # Seed Audio 1.5: fala, ambiente e musica sincronizados ao video (o texto falado entre aspas).
+                     "seedaudio_video": "ByteDanceSeedAudio15VideoToAudio"}
+METODOS_SOM_VIDEO = {"mirelo", "sonilo", "seedaudio_video"}
 # Dublagem: traduz a fala, clona a voz e refaz a boca (aba Lip Sync, "Dub a video").
-METODOS_DUB = {"dub_veed": "VeedDubbingNode", "dub_heygen": "HeyGenVideoTranslateNode"}
+METODOS_DUB = {"dub_veed": "VeedDubbingNode", "dub_heygen": "HeyGenVideoTranslateNode",
+               "dub_seed": "ByteDanceSeedAudio15VideoTranslation"}
 METODOS_API_VIDEO.update(METODOS_DUB)
 # Green screen: troca o fundo por uma cor de chroma key (Bria, Comfy Cloud). Cores = opcoes do no.
 METODOS_CHROMA = {"chroma_bria": "BriaVideoGreenScreen", "fundo_bria": "BriaVideoReplaceBackground"}
@@ -3256,6 +3274,8 @@ METODOS_API_VIDEO.update(METODOS_LIMPAR_AUDIO)
 METODOS_REFRAME = {"reframe_luma": "LumaRay32VideoReframeNode", "reframe_ltx": "LtxApiVideoReframe"}
 # Os nos de API do LTX cobram por segundo do video de origem (o /api/estimar multiplica).
 METODOS_LTX_API_POR_SEGUNDO = {"ltx_up", "reframe_ltx", "hdr_ltx"}
+# Os do Seed Audio 1.5 cobram por minuto do video de origem.
+METODOS_POR_MINUTO = {"seedaudio_video", "dub_seed"}
 METODOS_API_VIDEO.update(METODOS_REFRAME)
 # SDR -> HDR pela API do LTX (HLG, BT.2020, 10 bits; o audio nao e mantido).
 METODOS_HDR_API = {"hdr_ltx": "LtxApiVideoSdrToHdr"}

@@ -23,7 +23,7 @@ export default function BlocoSeparar({ naNuvem }: { naNuvem: boolean }) {
     setErro(null); setEnviando(true)
     try {
       const r = await fetch('/api/gerar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelo: 'separar', prompt: origem.rotulo, proporcao: '1:1', modo_separar: 'plenio',
+        body: JSON.stringify({ modelo: 'separar', prompt: origem.rotulo, proporcao: '1:1', modo_separar: naNuvem ? 'seed' : 'plenio',
           referencia_separar: origem.nome, formato_separar: formato }) })
       if (!r.ok) throw new Error(textoDoDetalhe((await r.json().catch(() => ({}))).detail, 'Could not split the song.'))
     } catch (x) { setErro(mensagem(x)) } finally { setEnviando(false) }
@@ -73,14 +73,13 @@ export default function BlocoSeparar({ naNuvem }: { naNuvem: boolean }) {
         </div>
       </div>
       <div className="hf-separar-acao">
-        <p className="hf-dica">{naNuvem ? 'Runs on your GPU only: switch the engine to Local to use it.'
+        <p className="hf-dica">{naNuvem ? 'On Comfy Cloud: ByteDance Seed Audio 1.5 splits it into voice, effects and music (about US$ 0.21 per minute). Best on dialogue and films; songs are often refused. On your GPU (Local) it splits a song into voice, drums, bass and other.'
           : 'Runs on your GPU through Plenio, about 30 s for a 3 min song. The stems appear in Recent songs.'}</p>
         <label className="hf-separar-formato"><small>Format</small>
           <select value={formato} onChange={(e) => setFormato(e.target.value as 'flac' | 'mp3')}>
             <option value="flac">FLAC (lossless)</option><option value="mp3">MP3 320k</option>
           </select></label>
-        <button type="button" className="hf-botao" disabled={!origem || enviando || naNuvem} onClick={separar}
-          title={naNuvem ? 'Split into stems runs on your GPU: switch to Local.' : undefined}>Split ✦</button>
+        <button type="button" className="hf-botao" disabled={!origem || enviando} onClick={separar}>Split ✦</button>
       </div>
       {erro && <p className="hf-erro" role="alert">{erro}</p>}
     </section>

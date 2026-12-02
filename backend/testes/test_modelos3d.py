@@ -30,15 +30,24 @@ class TestModelos3D(unittest.TestCase):
         with self.assertRaises(ValueError):
             modelos3d.grafo("tripo_texto", "", True, 7, prompt="  ")
 
+    def test_hunyuan_36(self):
+        # Padrao: a versao 3.6, no proprio; o GLB e a saida 0.
+        g = modelos3d.grafo("tencent", "a.png", True, 7, ajustes={"textura_resolucao": "8k"})
+        self.assertEqual(g["gera"]["class_type"], "TencentHunyuan3D36ImageToModelNode")
+        self.assertEqual(g["gera"]["inputs"]["generate_type.texture_resolution"], "8k")
+        self.assertEqual(g["salva"]["inputs"]["mesh"], ["gera", 0])
+        self.assertEqual(modelos3d.grafo("tencent", "a.png", False)["gera"]["inputs"]["generate_type"], "Geometry")
+
     def test_hunyuan_tencent(self):
-        g = modelos3d.grafo("tencent", "a.png", True, 7)
+        v = {"versao": "3.1"}
+        g = modelos3d.grafo("tencent", "a.png", True, 7, ajustes=v)
         self.assertEqual(g["gera"]["class_type"], "TencentImageToModelNode")
         self.assertEqual(g["gera"]["inputs"]["generate_type"], "Normal")
         self.assertFalse(g["gera"]["inputs"]["generate_type.pbr"])
-        com_pbr = modelos3d.grafo("tencent", "a.png", True, 7, ajustes={"pbr": True, "faces": "1000000"})
+        com_pbr = modelos3d.grafo("tencent", "a.png", True, 7, ajustes={**v, "pbr": True, "faces": "1000000"})
         self.assertTrue(com_pbr["gera"]["inputs"]["generate_type.pbr"])
         self.assertEqual(com_pbr["gera"]["inputs"]["face_count"], 1000000)
-        self.assertEqual(modelos3d.grafo("tencent", "a.png", False)["gera"]["inputs"]["generate_type"], "Geometry")
+        self.assertEqual(modelos3d.grafo("tencent", "a.png", False, ajustes=v)["gera"]["inputs"]["generate_type"], "Geometry")
         self.assertEqual(g["salva"]["inputs"]["mesh"], ["gera", 1])
 
     def test_rodin(self):
@@ -72,7 +81,7 @@ class TestModelos3D(unittest.TestCase):
 
     def test_ajustes_invalidos_viram_o_padrao(self):
         aj = modelos3d.limpar_ajustes("tripo", {"versao": "x", "faces": "999", "pbr": "nao", "intruso": 1})
-        self.assertEqual(aj["versao"], "v3.1-20260211")
+        self.assertEqual(aj["versao"], "v3.5-20261108")
         self.assertEqual(aj["faces"], "-1")
         self.assertTrue(aj["pbr"])
         self.assertNotIn("intruso", aj)

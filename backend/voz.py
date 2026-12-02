@@ -208,6 +208,34 @@ def grafo_heygen(p, seed):
             "salva": {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}}
 
 
+# ByteDance Seed Audio 1.5 (Comfy Cloud), lido da nuvem em 01/12/2026: o texto falado vai entre aspas
+# e a descricao da voz fora delas. Vozes prontas pelo nome curto (o campo falante_voz tem 20 letras).
+VOZES_SEED = {"Vivi": "Vivi (Female, multilingual)", "Mindy": "Mindy (Female, multilingual)", "Stokie": "Stokie (Female, English)", "Dacey": "Dacey (Female, English)", "Tim": "Tim (Male, English)", "Kian": "Kian (Male, multilingual)", "Cedric": "Cedric (Male, multilingual)", "Sophie": "Sophie (Female, multilingual)", "Jean": "Jean (Female, multilingual)", "Magnus": "Magnus (Male, multilingual)", "Mabel": "Mabel (Female, multilingual)", "Nadia": "Nadia (Female, multilingual)", "Opal": "Opal (Female, multilingual)", "Pearl": "Pearl (Female, multilingual)", "Quentin": "Quentin (Male, multilingual)", "Vienna": "Vienna (Female, multilingual)", "Alina": "Alina (Female, multilingual)", "Corinne": "Corinne (Female, multilingual)", "Esther": "Esther (Female, multilingual)", "Freya": "Freya (Female, multilingual)", "Gigi": "Gigi (Female, multilingual)", "Holly": "Holly (Female, multilingual)", "Lyla": "Lyla (Female, multilingual)", "Daisy": "Daisy (Female, multilingual)", "Tracy": "Tracy (Female, multilingual)", "Jess": "Jess (Male, multilingual)", "Pinky": "Pinky (Female, multilingual)", "Sandy": "Sandy (Female, multilingual)", "Sven": "Sven (Male, German)", "Minimi": "Minimi (Female, Japanese)", "Usseau": "Usseau (Male, French)", "Felipe": "Felipe (Male, Spanish)", "Han": "Han (Male, Indonesian)", "Martins": "Martins (Male, Portuguese)", "Enzo": "Enzo (Male, Italian)", "Shane": "Shane (Male, Korean)", "Felix": "Felix (Male, Chinese)", "Celeste": "Celeste (Female, Chinese)", "Monkey King": "Monkey King (Male, Chinese)"}
+
+
+def texto_seed(fala, descricao=""):
+    """O prompt do Seed Audio: descricao (opcional) e as palavras entre aspas (sem elas o no recusa)."""
+    fala = fala.strip().replace('"', "'")
+    return (f"{descricao.strip()}: " if descricao.strip() else "") + f'"{fala}"'
+
+
+def grafo_seed(p, seed):
+    """Seed Audio 1.5: narra com uma voz pronta, cria uma voz pela descricao ou clona uma gravacao."""
+    g = {}
+    ent = {"prompt": texto_seed(p.prompt, p.instrucao_voz), "speech_rate": 0, "pitch_rate": 0, "seed": seed % 2147483647}
+    if p.modo_voz == "clonar":
+        g["amostra"] = {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_voz}}
+        ent.update({"reference_mode": "voice clips", "reference_mode.voices.voice_1": ["amostra", 0]})
+        ent["prompt"] = texto_seed(p.prompt, p.instrucao_voz or "The voice of @Audio1")
+    elif p.modo_voz == "narrar":
+        ent.update({"reference_mode": "preset voice", "reference_mode.preset_voice": VOZES_SEED.get(p.falante_voz, "Vivi (Female, multilingual)")})
+    else:
+        ent["reference_mode"] = "text only"
+    g["fala"] = {"class_type": "ByteDanceSeedAudio15", "inputs": ent}
+    g["salva"] = {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}
+    return g
+
+
 def grafo_isolar(p):
     """Tira o ruido de fundo de uma gravacao e deixa so a voz (ElevenLabs Audio Isolation)."""
     return {"amostra": {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_voz}},

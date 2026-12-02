@@ -45,6 +45,10 @@ const segundosDe = (texto: string) => Math.round(texto.trim().length / 15)
 // aceitava qualquer tamanho e so o Generate falhava.
 const MAX_TEXTO = 12000
 const IDIOMAS = ['English', 'Portuguese', 'Spanish', 'French', 'German', 'Italian', 'Japanese', 'Chinese', 'Korean']
+// Seed Audio 1.5 (Comfy Cloud): as vozes prontas pelo nome curto.
+const VOZES_SEED = ['Vivi', 'Mindy', 'Stokie', 'Dacey', 'Tim', 'Kian', 'Cedric', 'Sophie', 'Jean', 'Magnus', 'Mabel', 'Nadia', 'Opal', 'Pearl', 'Quentin',
+  'Vienna', 'Alina', 'Corinne', 'Esther', 'Freya', 'Gigi', 'Holly', 'Lyla', 'Daisy', 'Tracy', 'Jess', 'Pinky', 'Sandy', 'Sven', 'Minimi', 'Usseau',
+  'Felipe', 'Han', 'Martins', 'Enzo', 'Shane', 'Felix', 'Celeste']
 const VOZES_ELEVEN = ['Roger', 'Sarah', 'Laura', 'Charlie', 'George', 'Callum', 'River', 'Harry', 'Liam', 'Alice', 'Matilda', 'Will',
   'Jessica', 'Eric', 'Bella', 'Chris', 'Brian', 'Daniel', 'Lily', 'Adam', 'Bill']
 const FALANTES = ['Ryan', 'Aiden', 'Dylan', 'Eric', 'Serena', 'Vivian', 'Ono_anna', 'Sohee', 'Uncle_fu']
@@ -100,6 +104,8 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
   const breeze = naNuvem && modeloNuvem === 'breeze'
   const fish = naNuvem && modeloNuvem === 'fish'
   const heygen = naNuvem && modeloNuvem === 'heygen'
+  const seedAudio = naNuvem && modeloNuvem === 'seedaudio'
+  const [vozSeed, setVozSeed] = useState('Vivi')
   const limpar = modo === 'limpar'
   // Cada modelo de API so tem alguns modos: ao escolher, a tela vai para um que ele tenha.
   useEffect(() => {
@@ -108,9 +114,9 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
     else if (heygen && modo !== 'clonar' && modo !== 'limpar') setModo('clonar')
   }, [breeze, fish, heygen, modo])
   // Limite de texto de cada modelo (o servidor recusa acima disso).
-  const maxTexto = breeze ? 1000 : eleven || heygen ? 5000 : MAX_TEXTO
+  const maxTexto = breeze ? 1000 : eleven || heygen || seedAudio ? 5000 : MAX_TEXTO
   const [vozEleven, setVozEleven] = useState('Roger')
-  const escolher = useEscolha((id) => { if (id === 'qwen3tts' || id === 'elevenlabs' || id === 'breeze' || id === 'fish' || id === 'heygen') setModeloNuvem(id) })
+  const escolher = useEscolha((id) => { if (id === 'qwen3tts' || id === 'elevenlabs' || id === 'breeze' || id === 'fish' || id === 'heygen' || id === 'seedaudio') setModeloNuvem(id) })
 
   // Narrate local com voz pronta = Voice Design com as tags e a seed dela.
   const pronta = modo === 'narrar' && !naNuvem ? VOZES_LOCAIS.find((v) => v.id === vozLocal && v.tags) : undefined
@@ -125,6 +131,10 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
   } : heygen ? {
     modelo: 'voz', modelo_voz: 'heygen', modo_voz: 'clonar', prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
     referencia_voz: ref?.nome ?? '',
+  } : seedAudio ? {
+    modelo: 'voz', modelo_voz: 'seedaudio', modo_voz: modo, prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
+    falante_voz: vozSeed, instrucao_voz: modo === 'criar' ? instrucao.trim() : modo === 'narrar' ? comoDizer.trim() : '',
+    referencia_voz: modo === 'clonar' ? ref?.nome ?? '' : '',
   } : fish ? {
     modelo: 'voz', modelo_voz: 'fish', modo_voz: modo, prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
     referencia_voz: modo === 'clonar' ? ref?.nome ?? '' : '',
@@ -149,7 +159,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
     setCaps(null)
     fetch('/api/voz').then((r) => r.json()).then(setCaps).catch(() => setCaps(null))
   }, [naNuvem])
-  const semMotor = !eleven && !breeze && !fish && !heygen && !limpar && !!caps && (!caps.disponivel || (modo === 'criar' && caps.design === false))
+  const semMotor = !eleven && !breeze && !fish && !heygen && !seedAudio && !limpar && !!caps && (!caps.disponivel || (modo === 'criar' && caps.design === false))
   // Quais modos cada modelo de API aceita; "limpar" so existe na nuvem.
   const modoNaoSuportado = (eleven && modo !== 'narrar') || (breeze && modo === 'narrar') || (fish && modo === 'criar') || (heygen && modo !== 'clonar') || (limpar && !naNuvem)
   const pronto = limpar ? naNuvem && !!ref : !semMotor && !modoNaoSuportado && !!texto.trim() && (modo !== 'criar' || !!instrucao.trim())
@@ -208,9 +218,9 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
             {modo === 'narrar' && !fish && (naNuvem ? (
               <>
                 <div className="hf-vzn-lista" role="radiogroup" aria-label="Speaker">
-                  {(eleven ? VOZES_ELEVEN : FALANTES).filter((f) => f.toLowerCase().includes(busca.trim().toLowerCase())).map((f) => (
-                    <button key={f} type="button" role="radio" aria-checked={(eleven ? vozEleven : falante) === f} data-ativo={(eleven ? vozEleven : falante) === f}
-                      onClick={() => (eleven ? setVozEleven(f) : setFalante(f))}>
+                  {(eleven ? VOZES_ELEVEN : seedAudio ? VOZES_SEED : FALANTES).filter((f) => f.toLowerCase().includes(busca.trim().toLowerCase())).map((f) => (
+                    <button key={f} type="button" role="radio" aria-checked={(eleven ? vozEleven : seedAudio ? vozSeed : falante) === f} data-ativo={(eleven ? vozEleven : seedAudio ? vozSeed : falante) === f}
+                      onClick={() => (eleven ? setVozEleven(f) : seedAudio ? setVozSeed(f) : setFalante(f))}>
                       <i aria-hidden>{f[0]}</i><b>{f.replace('_', ' ')}</b>
                     </button>
                   ))}
@@ -313,7 +323,8 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
               { id: 'elevenlabs', rotulo: 'ElevenLabs v3 (API)', soNuvem: true },
               { id: 'breeze', rotulo: 'Breeze TTS 2 (API)', soNuvem: true },
               { id: 'fish', rotulo: 'Fish Audio S2.1 (API)', soNuvem: true },
-              { id: 'heygen', rotulo: 'HeyGen Voice 1.0 (API)', soNuvem: true }]} />
+              { id: 'heygen', rotulo: 'HeyGen Voice 1.0 (API)', soNuvem: true },
+              { id: 'seedaudio', rotulo: 'ByteDance Seed Audio 1.5 (API)', soNuvem: true }]} />
           </select></label>
           <label className="hf-campo"><span>Language</span><select className="hf-select" value={idioma} onChange={(e) => setIdioma(e.target.value)} aria-label="Language">
             {IDIOMAS.map((i) => <option key={i}>{i}</option>)}

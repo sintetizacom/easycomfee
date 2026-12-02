@@ -1712,6 +1712,16 @@ def som_video_api(entrada, metodo, prompt="", seed=42, prefixo="video_som_api"):
     elif metodo == "sonilo":
         g["gera"] = {"class_type": "SoniloVideoToMusic", "inputs": {
             "video": ["carga", 0], "prompt": prompt, "seed": seed}}
+    elif metodo == "seedaudio_video":
+        # O no ja devolve o video com a trilha nova (saida 0).
+        if '"' not in prompt:
+            raise ValueError('Seed Audio needs the words to speak in quotes, e.g. A calm man says: "Welcome home."')
+        g["gera"] = {"class_type": "ByteDanceSeedAudio15VideoToAudio", "inputs": {
+            "video": ["carga", 0], "prompt": prompt, "reference_mode": "text only", "pitch_rate": 0,
+            "seed": seed % 2147483647}}
+        g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
+                                                            "format": "auto", "codec": "auto"}}
+        return g
     else:
         raise ValueError("método de som por API desconhecido")
     g["junta"] = {"class_type": "CreateVideo", "inputs": {"images": ["partes", 0], "fps": ["partes", 2],
@@ -1721,7 +1731,8 @@ def som_video_api(entrada, metodo, prompt="", seed=42, prefixo="video_som_api"):
     return g
 
 
-_IDIOMAS_DUB = {"VEED": {"Chinese": "Chinese (Mandarin)"}, "HeyGen": {"Chinese": "Chinese (Mandarin, Simplified)"}}
+_IDIOMAS_DUB = {"VEED": {"Chinese": "Chinese (Mandarin)"}, "HeyGen": {"Chinese": "Chinese (Mandarin, Simplified)"},
+                "Seed": {"Portuguese": "Portuguese (Brazil)", "Spanish": "Spanish (Spain)"}}
 
 
 def dublar_video_api(entrada, metodo, idioma="English", seed=42, prefixo="video_dublado"):
@@ -1736,6 +1747,10 @@ def dublar_video_api(entrada, metodo, idioma="English", seed=42, prefixo="video_
         g["gera"] = {"class_type": "HeyGenVideoTranslateNode", "inputs": {
             "video": ["carga", 0], "output_language": _IDIOMAS_DUB["HeyGen"].get(idioma, idioma),
             "mode": "speed", "translate_audio_only": False, "speaker_count": 0, "seed": seed % 2147483647}}
+    elif metodo == "dub_seed":
+        g["gera"] = {"class_type": "ByteDanceSeedAudio15VideoTranslation", "inputs": {
+            "video": ["carga", 0], "target_language": _IDIOMAS_DUB["Seed"].get(idioma, idioma),
+            "translation": "auto", "dialogue_enhancement": "off", "seed": seed % 2147483647}}
     else:
         raise ValueError("método de dublagem desconhecido")
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
