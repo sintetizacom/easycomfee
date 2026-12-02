@@ -53,12 +53,15 @@ const FERRAMENTAS: Ferramenta[] = [
   { id: 'recorte', grupo: 'Tools', nome: 'Remove background', frase: 'Keep only the subject, on a transparent background.',
     imagens: [{ rotulo: 'Photo' }], api: true,
     dica: 'Runs on the Recraft API with your Comfy credits. Saves a PNG with transparency.' },
+  { id: 'mapa_imagem', grupo: 'Tools', nome: 'Depth, normals, albedo', frase: 'A depth map, surface normals or the colors without light, for 3D and compositing.',
+    imagens: [{ rotulo: 'Photo' }], pacote: 'Marigold v2 (maps)',
+    dica: 'Marigold v2 on your GPU. Depth: near is bright. Normals: the direction each surface faces. Albedo: the colors with the light and shadows removed. New in EasyComfee: not tested yet.' },
 ]
 
 // Id do pacote no Config Models (motor.tsx PACOTE usa o id do menu: estes sao os modelos).
 const MODELO_DO_PACOTE: Record<string, string> = {
   'Qwen Image 2.1': 'qwen21', 'TRELLIS 2 (3D)': 'trellis', 'Upscalers': 'upscale', 'Z-Image Turbo (creative upscale)': 'zimage',
-  'Qwen Image Edit 2511': 'qwen_edit', 'Krea 2': 'krea', 'FLUX 3 Image Klein': 'flux3', 'FLUX 2 Klein 9B': 'klein', 'Z-Image Turbo': 'zimage',
+  'Qwen Image Edit 2511': 'qwen_edit', 'Marigold v2 (maps)': 'mapa_imagem', 'Krea 2': 'krea', 'FLUX 3 Image Klein': 'flux3', 'FLUX 2 Klein 9B': 'klein', 'Z-Image Turbo': 'zimage',
 }
 
 // Relight pelo Magnific (presets.RELUZ metodos.nuvem): descreve a luz OU copia de uma foto.
@@ -201,6 +204,7 @@ export default function AbaEditar() {
   // Personagem e controle
   const [prioridade, setPrioridade] = useState('rapido')
   const [tipoControle, setTipoControle] = useState('contorno')
+  const [tipoMapa, setTipoMapa] = useState('depth')
   const [rosto, setRosto] = useState<Record<string, number>>({})
   // Previa ao vivo do rosto: sai fora da fila (~1 s). O Apply so grava o resultado.
   const [previaRosto, setPreviaRosto] = useState<{ url: string; foto: string } | null>(null)
@@ -270,6 +274,7 @@ export default function AbaEditar() {
     ...(com3d ? { giro_3d: giro, altura_3d: ALT_GRAUS[alturaFrase] } : {}),
     ...(f.id === 'personagem' ? { prioridade } : {}),
     ...(f.id === 'controle' ? { tipo_controle: tipoControle } : {}),
+    ...(f.id === 'mapa_imagem' ? { mapa_imagem: tipoMapa } : {}),
     ...(f.id === 'rosto' ? { rosto } : {}),
     ...(f.id === 'area' ? { mascara_alvo: alvoArea, mascara_expandir: bordaArea, mascara_suavizar: Math.max(6, bordaArea) } : {}),
     ...(f.id === 'ampliar' ? { metodo_ampliar: metodoAmpliar, escala_ampliar: escalaOk, otimizacao, ...acabamento,
@@ -670,6 +675,9 @@ export default function AbaEditar() {
               <Chips rotulo="Edge" opcoes={[{ id: 4, rotulo: 'Tight' }, { id: 12, rotulo: 'Normal' }, { id: 32, rotulo: 'Loose' }]}
                 valor={bordaArea} aoMudar={setBordaArea} />
             </div>
+          )}
+          {f.id === 'mapa_imagem' && (
+            <div className="hf-linha-controles"><Chips rotulo="Map" opcoes={[{ id: 'depth', rotulo: 'Depth' }, { id: 'normals', rotulo: 'Normals' }, { id: 'albedo', rotulo: 'Albedo' }]} valor={tipoMapa} aoMudar={setTipoMapa} /></div>
           )}
           {f.id === 'controle' && (
             <div className="hf-linha-controles"><Chips rotulo="Follow" opcoes={CONTROLES} valor={tipoControle} aoMudar={setTipoControle} /></div>

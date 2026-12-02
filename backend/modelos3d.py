@@ -96,12 +96,16 @@ MODELOS = {
                          _sel("curva", "Bend", [("off", "Flat"), ("convex", "Convex"), ("concave", "Concave")], "off"),
                          _sel("formato_extra", "Also save as", [("0", "Only GLB"), ("STL", "STL (3D print)"), ("3MF", "3MF")], "STL"),
                      ]},
+    # Idol (aberto, roda na SUA placa; pacote "idol"): o grafo e o workflows.splat_idol, nao o grafo() daqui.
+    "idol": {"rotulo": "Idol (your GPU)", "no": "", "saida_glb": 0, "modos": ["imagem"], "local": True,
+             "resumo": "Open model on your GPU: a Gaussian splat and a mesh from one photo. Free. Not tested yet.",
+             "pontos": ["Free", "Your GPU", "Splat + mesh"], "ajustes": []},
 }
 
 
 def catalogo():
     """O que a tela precisa para montar os cartoes de modelo e os ajustes."""
-    return [{"id": k, **{c: v[c] for c in ("rotulo", "modos", "resumo", "pontos")},
+    return [{"id": k, "local": bool(v.get("local")), **{c: v[c] for c in ("rotulo", "modos", "resumo", "pontos")},
              "ajustes": [{**a, "opcoes": [list(o) for o in a.get("opcoes", [])]} for a in v["ajustes"]]}
             for k, v in MODELOS.items()]
 

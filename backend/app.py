@@ -285,7 +285,7 @@ class PedidoGeracao(Pedido):
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
     modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
-    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo)$")
+    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo|idol)$")
     textura_3d: bool = True
     # Ajustes do modelo 3D (cada um tem os seus; ver modelos3d.MODELOS). Valores fora das opcoes viram o padrao.
     ajustes_3d: dict[str, str | int | float | bool] = Field(default_factory=dict)
@@ -351,6 +351,8 @@ class PedidoGeracao(Pedido):
     mapa_pronto: bool = False
     # Mapa de profundidade: "gray" (perto claro) ou "inferno" (colorido); EXR opcional.
     mapa_cor: str = Field("gray", pattern="^(gray|inferno)$")
+    # Edit > Depth / normals / albedo (Marigold v2, sua placa).
+    mapa_imagem: str = Field("depth", pattern="^(depth|normals|albedo)$")
     exr: bool = False
     # So o "Expandir enquadramento": o formato do video final.
     formato_saida: str = Field("16:9", pattern="^(16:9|9:16|1:1)$")
@@ -947,6 +949,23 @@ async def _montar(tarefa: Tarefa):
         proporcao = "16:9" if larg / alt > 1.2 else "9:16" if larg / alt < 0.83 else "1:1"
         return genjutsu.grafo_api(p.modelo_genjutsu, entrada, refs, p.prompt, seed,
                                   d["duracao"] or 5, proporcao, prefixo, p.resolucao_genjutsu)
+
+    if p.modelo == "modelo3d" and p.modelo_3d == "idol":
+        if comfy.na_nuvem():
+            raise ValueError("Idol runs on your GPU: switch the engine to Local.")
+        if not p.referencias:
+            raise ValueError("send the image to turn into 3D")
+        tarefa.largura = tarefa.altura = 0
+        tarefa.prompt_final = ""
+        return workflows.splat_idol(p.referencias[0], seed, prefixo="editor/modelo3d")
+
+    if p.modelo == "mapa_imagem":
+        if comfy.na_nuvem():
+            raise ValueError("Depth / normals / albedo runs on your GPU: switch the engine to Local.")
+        if not p.referencias:
+            raise ValueError("envie uma imagem")
+        tarefa.prompt_final = ""
+        return workflows.mapa_marigold(p.referencias[0], p.mapa_imagem, prefixo="editor/mapa_" + p.mapa_imagem)
 
     if p.modelo == "modelo3d":
         if not comfy.na_nuvem():
@@ -1613,6 +1632,18 @@ async def _montar(tarefa: Tarefa):
                                                prefixo="editor/video_som_api")
             return workflows.ampliar_video_api(entrada, p.metodo_video, p.resolucao_video_api,
                                                prefixo="editor/video_ampliado_api")
+
+        if p.metodo_video in presets.METODOS_RELAYVSR:
+            if comfy.na_nuvem():
+                raise ValueError("RelayVSR runs on your GPU: switch the engine to Local.")
+            entrada = await comfy.enviar_imagem(
+                f"relayvsr_{uuid.uuid4().hex[:12]}{pathlib.Path(caminho).suffix}", origem)
+            fator = presets.METODOS_RELAYVSR[p.metodo_video]
+            tarefa.largura, tarefa.altura = (d["largura"] or 0) * fator, (d["altura"] or 0) * fator
+            if (d["duracao"] or 0) > presets.SEGUNDOS_RELAYVSR:
+                tarefa.aviso = f"RelayVSR enlarges the first {presets.SEGUNDOS_RELAYVSR:.0f} s of the video."
+            return workflows.relayvsr_video(entrada, fator, seed, presets.SEGUNDOS_RELAYVSR,
+                                            prefixo="editor/video_relayvsr")
 
         if p.metodo_video in presets.METODOS_RTX:
             # O LoadVideo do v0.41 so le da pasta de entrada: o video da
@@ -3164,7 +3195,7 @@ def _eh_api(p: PedidoGeracao) -> bool:
         p.modelo == "genjutsu" and not genjutsu.MODELOS[p.modelo_genjutsu]["aberto"]) or (
         p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_API_VIDEO) or (
         p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio") or p.modo_voz == "limpar")) or (
-        p.modelo == "modelo3d") or (
+        p.modelo == "modelo3d" and p.modelo_3d != "idol") or (
         p.modelo == "musica" and bool(musica.MODELOS.get(p.modelo_musica, {}).get("api"))) or (
         p.modelo == "video" and (p.modelo_video in presets.VIDEO_API
                                  or p.modelo_video in ("wan3", "minimax-nuvem", "minimax-ref-nuvem")))
@@ -3177,7 +3208,7 @@ def _modelos_conhecidos() -> set[str]:
             | {"ideogram", "controle", "ampliar", "angulo", "reluz",
                "personagem", "rosto", "recorte", "orbita3d", "video",
                "limpar_video", "transformar_video", "quadros_maquete", "voz", "modelo3d",
-               "profundidade_video",
+               "profundidade_video", "mapa_imagem",
                "transcricao_voz", "musica", "genjutsu",
                "avatar", "separar", "trocar_voz", "treinar_voz"})
 
@@ -4279,7 +4310,7 @@ async def gerar(pedido: PedidoGeracao):
     precisa_imagem = (pedido.modelo in presets.EDICAO
                       or pedido.modelo in ("controle", "ampliar", "angulo",
                                           "reluz", "personagem", "rosto",
-                                          "recorte", "limpar_video", "transformar_video"))
+                                          "recorte", "limpar_video", "transformar_video", "mapa_imagem"))
     if precisa_imagem and not pedido.referencias:
         raise HTTPException(400, "envie ao menos uma imagem de referência")
     # Ângulo e reiluminação montam a instrução sozinhos; o texto é opcional.
@@ -4292,7 +4323,7 @@ async def gerar(pedido: PedidoGeracao):
     sem_prompt = ("ampliar", "angulo", "reluz", "personagem", "rosto", "luzref",
                   "recorte", "limpar_video", "transformar_video", "quadros_maquete",
                   "profundidade_video", "anygles", "cabeca", "folha", "orbita3d", "avatar",
-                  "separar", "trocar_voz", "treinar_voz", "modelo3d")
+                  "separar", "trocar_voz", "treinar_voz", "modelo3d", "mapa_imagem")
     # O video de TEXTO exige prompt. Os outros dois aceitam so as imagens,
     # porque o gerador automatico escreve a descricao a partir delas.
     if (pedido.modelo == "video" and pedido.modo_video != "texto"

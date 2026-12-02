@@ -332,6 +332,19 @@ SIMPLE = {
         "zero_negative": False,
         "segundos_estimados": 72,
     },
+    # Ming-Image 0.2 Design (template oficial, 01/12/2026; nao rodado nesta placa).
+    "ming": {
+        "rotulo": "Ming-Image 0.2 Design",
+        "descricao": "inclusionAI. Design, cartazes e layouts com texto. Pesado: o codificador de texto tem 19,5 GB.",
+        "unet": "Ming/ming_image_0.2_design_int8_convrot.safetensors",
+        "clip": "Ming/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors",
+        "vae": "Ming/ming_image_vae_bf16.safetensors",
+        "encoder": "ming",
+        "latent": "EmptyLatentImage",
+        "steps": 12, "cfg": 1.0, "sampler": "euler", "scheduler": "simple",
+        "zero_negative": True,
+        "segundos_estimados": 120,
+    },
     "pixeldit": {
         "rotulo": "PixelDiT",
         "descricao": "Leve (1,3B) e rápido, gera direto em pixels. Erra texto na imagem.",
@@ -1834,7 +1847,7 @@ MOTOR_DO_MODO = {
     "moss": "moss", "mossedit": "moss", "fibo2": "fibo2", "fibo2edit": "fibo2",
     "ph3image": "ph3", "ph3edit": "ph3", "h3image": "h3image", "h3imageedit": "h3image",
     "ideogram": "ideogram",
-    "boogu": "boogu", "ernie_turbo": "ernie_turbo", "ernie": "ernie", "pixeldit": "pixeldit", "sensenova": "sensenova", "sensenova_auto": "sensenova",
+    "boogu": "boogu", "ernie_turbo": "ernie_turbo", "ernie": "ernie", "pixeldit": "pixeldit", "ming": "ming", "sensenova": "sensenova", "sensenova_auto": "sensenova",
     "trocar": "klein", "personagem": "klein",
     "instrucao": "mage", "qwen": "qwen", "luzref": "qwen",
     "estilo": "krea", "cabeca": "krea",
@@ -3245,6 +3258,9 @@ MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2e
 # contra o original no rosto (SeedVR2: 33,8 dB, e mudou a abertura da boca);
 # 24->48 fps em 12,3 s, sem fantasma na boca em quadros seguidos.
 METODOS_RTX = {"rtx", "rtx48"}
+# RelayVSR (pacote "relayvsr", motor principal): amplia 2x ou 4x os primeiros segundos do video.
+METODOS_RELAYVSR = {"relayvsr2": 2, "relayvsr4": 4}
+SEGUNDOS_RELAYVSR = 5.0
 # Ampliadores de video por API (Comfy Cloud, creditos): um no de parceiro entre LoadVideo e SaveVideo.
 # Nos lidos da nuvem em 13/11/2026, ainda nao gerados.
 METODOS_API_VIDEO = {"flashvsr": "WavespeedFlashVSRNode", "topaz": "TopazVideoEnhanceV2",

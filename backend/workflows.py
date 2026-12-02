@@ -36,6 +36,10 @@ def gerar_simples(modelo, prompt, negativo, seed, largura, altura,
         if referencias:
             raise ValueError("Este gerador não aceita referência de personagem.")
         return _grafo_h3image(p, prompt, seed, prefixo, largura=largura, altura=altura)
+    if p.get("encoder") == "ming":
+        if referencias:
+            raise ValueError("Este gerador não aceita referência de personagem.")
+        return _grafo_ming(p, prompt, seed, prefixo, largura, altura, lote)
     if p.get("encoder") == "sensenova":
         if referencias:
             raise ValueError("Este gerador não aceita referência de personagem.")
@@ -4830,3 +4834,122 @@ def foley_ltx(entrada, texto, quadros, largura, altura, seed=42, prefixo="editor
     g["salva"] = {"class_type": "SaveVideo", "inputs": {
         "video": ["video", 0], "filename_prefix": prefixo, "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
+
+
+# ---- Modelos abertos adicionados em 01/12/2026 pelos templates oficiais da Comfy
+# (workflow_templates: image_ming_image_01_design_t2i, utility_relayvsr_video_x2/x4_upscale,
+# image_marigold_v2_*_estimation, 3d_idol_image_to_gaussian_splat). Nao rodados nesta placa.
+
+def _grafo_ming(p, prompt, seed, prefixo, largura, altura, lote=1):
+    """Ming-Image 0.2 Design: 12 passos, euler, guia simples (sem negativo), shift do FLUX pelo tamanho."""
+    return {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "shift": {"class_type": "ModelSamplingFlux", "inputs": {"model": ["unet", 0], "max_shift": 1.15, "base_shift": 0.5,
+                                                               "width": largura, "height": altura}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": win(p["clip"]), "type": "qwen_image", "device": "default"}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": prompt}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+        "guia": {"class_type": "BasicGuider", "inputs": {"model": ["shift", 0], "conditioning": ["pos", 0]}},
+        "passos": {"class_type": "BasicScheduler", "inputs": {"model": ["shift", 0], "scheduler": "simple",
+                                                             "steps": p["steps"], "denoise": 1.0}},
+        "amostrador": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "ruido": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+        "latente": {"class_type": "EmptyLatentImage", "inputs": {"width": largura, "height": altura, "batch_size": lote}},
+        "amostra": {"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": ["ruido", 0], "guider": ["guia", 0], "sampler": ["amostrador", 0], "sigmas": ["passos", 0],
+            "latent_image": ["latente", 0]}},
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
+        "salva": {"class_type": "SaveImage", "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}},
+    }
+
+
+def relayvsr_video(entrada, fator=2, seed=42, segundos=5.0, prefixo="editor/video_relayvsr"):
+    """RelayVSR: amplia 2x ou 4x num passo por quadro (KSampler 1 passo, CFG 1), com o audio original.
+    So os primeiros `segundos` do video (o template oficial corta em 5 s)."""
+    sufixo = "x2_lightx2v" if fator == 2 else "x4"
+    return {
+        "carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}},
+        "corte": {"class_type": "Video Slice", "inputs": {"video": ["carga", 0], "start_time": 0.0,
+                                                         "duration": float(segundos), "strict_duration": False}},
+        "partes": {"class_type": "GetVideoComponents", "inputs": {"video": ["corte", 0]}},
+        "unet": {"class_type": "UNETLoader", "inputs": {
+            "unet_name": win(f"RelayVSR/relayvsr_{sufixo}_int8_convrot.safetensors"), "weight_dtype": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(f"RelayVSR/relayvsr_flash_vae_x{fator}_fp32.safetensors")}},
+        "cond": {"class_type": "RelayVSRConditioning", "inputs": {"model": ["unet", 0], "images": ["partes", 0]}},
+        "amostra": {"class_type": "KSampler", "inputs": {
+            "model": ["unet", 0], "positive": ["cond", 0], "negative": ["cond", 0], "latent_image": ["cond", 1],
+            "seed": seed, "steps": 1, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+        "decodifica": {"class_type": "VSRDecode", "inputs": {"vae": ["vae", 0], "samples": ["amostra", 0],
+                                                            "images": ["partes", 0], "detail": 1.0}},
+        "junta": {"class_type": "CreateVideo", "inputs": {"images": ["decodifica", 0], "audio": ["partes", 1],
+                                                         "fps": ["partes", 2]}},
+        "salva": {"class_type": "SaveVideo", "inputs": {"video": ["junta", 0], "filename_prefix": prefixo,
+                                                       "format": "auto", "codec": "auto"}},
+    }
+
+
+# Marigold v2: cada mapa tem a sua LoRA, VAE e condicionamento pronto (o "prompt" fica gravado).
+_MARIGOLD = {"depth": ("marigold_v2_depth_log_stage2", "marigold_v2_depth_log_stage2_vae", "marigold_v2_depth_conditioning"),
+             "normals": ("marigold_v2_normals", "marigold_v2_normals_vae", "marigold_v2_normals_conditioning"),
+             "albedo": ("marigold_v2_albedo", "marigold_v2_albedo_vae", "marigold_v2_albedo_conditioning")}
+
+
+def mapa_marigold(imagem, tipo="depth", prefixo="editor/mapa"):
+    """Mapa de profundidade, normais ou albedo de uma foto (Marigold v2 sobre o Qwen Image Edit 2509):
+    a foto vira o latente, um passo de sigma 0,5 a 0, sem ruido."""
+    if tipo not in _MARIGOLD:
+        raise ValueError("mapa desconhecido")
+    lora, vae, cond = _MARIGOLD[tipo]
+    return {
+        "foto": {"class_type": "LoadImage", "inputs": {"image": imagem}},
+        "unet": {"class_type": "UNETLoader", "inputs": {
+            "unet_name": win("Qwen/qwen_image_edit_2509_int8_convrot.safetensors"), "weight_dtype": "default"}},
+        "lora": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["unet", 0], "lora_name": win(f"Marigold/{lora}.safetensors"),
+                                                                "strength_model": 1.0}},
+        "shift": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["lora", 0], "shift": 1.73,
+                                                                   "sampling": "img_to_img_velocity"}},
+        "cond": {"class_type": "ConditioningLoader", "inputs": {"conditioning_name": win(f"Marigold/{cond}.safetensors")}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(f"Marigold/{vae}.safetensors")}},
+        "codifica": {"class_type": "VAEEncode", "inputs": {"pixels": ["foto", 0], "vae": ["vae", 0]}},
+        "ruido": {"class_type": "DisableNoise", "inputs": {}},
+        "guia": {"class_type": "BasicGuider", "inputs": {"model": ["shift", 0], "conditioning": ["cond", 0]}},
+        "amostrador": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "sigmas": {"class_type": "ManualSigmas", "inputs": {"sigmas": "0.5, 0"}},
+        "amostra": {"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": ["ruido", 0], "guider": ["guia", 0], "sampler": ["amostrador", 0], "sigmas": ["sigmas", 0],
+            "latent_image": ["codifica", 0]}},
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
+        "mapa": {"class_type": "MarigoldV2PostProcess", "inputs": {"image": ["decodifica", 0], "prediction": tipo}},
+        "salva": {"class_type": "SaveImage", "inputs": {"images": ["mapa", 0], "filename_prefix": prefixo}},
+    }
+
+
+def splat_idol(imagem, seed=42, prefixo="editor/modelo3d"):
+    """Idol (ajuste fino do TripoSplat): foto -> Gaussian splat. Salva a malha (GLB, o que a aba 3D mostra)
+    e o splat em .spz. O fundo e recortado pelo BiRefNet, como no template."""
+    return {
+        "foto": {"class_type": "LoadImage", "inputs": {"image": imagem}},
+        "recorte_modelo": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": "birefnet.safetensors"}},
+        "recorte": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["recorte_modelo", 0], "image": ["foto", 0]}},
+        "mascara": {"class_type": "InvertMask", "inputs": {"mask": ["recorte", 0]}},
+        "prepara": {"class_type": "TripoSplatPreprocessImage", "inputs": {"image": ["foto", 0], "mask": ["mascara", 0],
+                                                                         "erode_radius": 1, "size": 1024}},
+        "visao": {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": "dino_v3_vit_h_bf16.safetensors"}},
+        "vae_flux": {"class_type": "VAELoader", "inputs": {"vae_name": win("Flux2/flux2-vae.safetensors")}},
+        "vae_idol": {"class_type": "VAELoader", "inputs": {"vae_name": win("Idol/idol_decoder_fp16.safetensors")}},
+        "cond": {"class_type": "TripoSplatConditioning", "inputs": {"clip_vision": ["visao", 0], "vae": ["vae_flux", 0],
+                                                                   "image": ["prepara", 0]}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win("Idol/idol_fp16.safetensors"), "weight_dtype": "default"}},
+        "amostra": {"class_type": "KSampler", "inputs": {
+            "model": ["unet", 0], "positive": ["cond", 0], "negative": ["cond", 1], "latent_image": ["cond", 2],
+            "seed": seed % 2147483647, "steps": 20, "cfg": 3.0, "sampler_name": "dpmpp_2m", "scheduler": "simple", "denoise": 1.0}},
+        "splat": {"class_type": "VAEDecodeTripoSplat", "inputs": {"samples": ["amostra", 0], "vae": ["vae_idol", 0],
+                                                                 "num_gaussians": 262144, "seed": seed % 2147483647}},
+        "malha": {"class_type": "SplatToMesh", "inputs": {"splat": ["splat", 0], "resolution": 384, "kernel": 5, "smooth": 0,
+                                                         "level": 0.6, "min_component": 500, "min_opacity": 0.02,
+                                                         "color_sharpen": 2.0, "solid": True, "fill": 20.0}},
+        "arquivo_splat": {"class_type": "SplatToFile3D", "inputs": {"splat": ["splat", 0], "format": "spz"}},
+        "salva_extra": {"class_type": "SaveGLB", "inputs": {"mesh": ["arquivo_splat", 0], "filename_prefix": prefixo + "_splat"}},
+        # O SaveGLB precisa se chamar "salva": e dele que comfy.py le o resultado.
+        "salva": {"class_type": "SaveGLB", "inputs": {"mesh": ["malha", 0], "filename_prefix": prefixo}},
+    }

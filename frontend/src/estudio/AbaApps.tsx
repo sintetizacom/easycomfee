@@ -363,8 +363,12 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const [erro, setErro] = useState<string | null>(null)
   // Upscale: o modelo escolhido na caixa. LTX (sua placa) ou um ampliador da Comfy Cloud, que troca o motor.
   const [escolhaAmpliar, setEscolhaAmpliar] = useState('ltx2x')
-  const modeloAmpliar = naNuvem ? (['flashvsr', 'topaz', 'ltx_up'].includes(escolhaAmpliar) ? escolhaAmpliar : 'flashvsr') : 'ltx2x'
-  const ampliarApi = app?.id === 'ampliar2x' && modeloAmpliar !== 'ltx2x'
+  const modeloAmpliar = naNuvem ? (['flashvsr', 'topaz', 'ltx_up'].includes(escolhaAmpliar) ? escolhaAmpliar : 'flashvsr')
+    : (['relayvsr2', 'relayvsr4'].includes(escolhaAmpliar) ? escolhaAmpliar : 'ltx2x')
+  // RelayVSR: aberto, na sua placa (pacote "relayvsr"), 2x ou 4x dos primeiros 5 s.
+  const ampliarRelay = app?.id === 'ampliar2x' && modeloAmpliar.startsWith('relayvsr')
+  const semRelay = ampliarRelay && !!instalados && !instalados.has('relayvsr')
+  const ampliarApi = app?.id === 'ampliar2x' && naNuvem && modeloAmpliar !== 'ltx2x'
   // LTX API Upscale: Full HD ou 4K (os outros ampliadores da nuvem saem em Full HD).
   const [resAmpliar, setResAmpliar] = useState<'1080p' | '4k'>('4k')
   const resolucaoAmpliar = modeloAmpliar === 'ltx_up' ? resAmpliar : '1080p'
@@ -646,7 +650,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const bloqueado = naNuvem && !!app && SO_LOCAL.has(app.id) && !ampliarApi && !somApi && !hdrApi
   const soNuvem = (chromaApi || fundoApi || estenderApi || audioApi || apagarApi) && !naNuvem
   const semPlaca = app?.id === 'maquete' && !naNuvem && teto === null
-  const pronto = app && !bloqueado && !soNuvem && !semPacote && !semPlaca && (!precisaVideo || video) && (!app.imagem || app.imagemOpcional || imagem) && (!apagarApi || !!mascara) && (!app.textoObrigatorio || (somApi && modeloFoley !== 'seedaudio_video') || !!texto.trim())
+  const pronto = app && !bloqueado && !soNuvem && !semPacote && !semRelay && !semPlaca && (!precisaVideo || video) && (!app.imagem || app.imagemOpcional || imagem) && (!apagarApi || !!mascara) && (!app.textoObrigatorio || (somApi && modeloFoley !== 'seedaudio_video') || !!texto.trim())
 
   const custo = useCusto(!app || bloqueado || soNuvem ? null : apagarApi
     ? { modelo: 'limpar_video', metodo_video: 'apagar_bria', prompt: '', proporcao: '1:1',
@@ -672,7 +676,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
     : somApi
     ? { modelo: 'limpar_video', metodo_video: modeloFoley, prompt: texto.trim(), proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
-    : ampliarApi
+    : ampliarApi || ampliarRelay
     ? { modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, prompt: '', proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : ehMapa
@@ -711,7 +715,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
       } else if (somApi) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: modeloFoley, prompt: texto.trim(), proporcao: '1:1',
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
-      } else if (ampliarApi) {
+      } else if (ampliarApi || ampliarRelay) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, prompt: '',
           proporcao: '1:1', referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (ehMapa) {
@@ -964,6 +968,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
           {!ehMapa && !app.semTexto && !(app.id === 'maquete' && modoMaquete === 'avancado') && <><textarea aria-label="Prompt" maxLength={MAX_PROMPT} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1}
             placeholder={app.dica ?? 'Optional: describe what you want to see…'} /><Contador texto={texto} limite={MAX_PROMPT} /></>}
           {somApi && <p className="hf-dica">{modeloFoley === 'mirelo' ? 'Mirelo makes sound effects synced to the video (speech is kept). Text is optional.' : modeloFoley === 'sonilo' ? 'Sonilo composes music that fits the video. Text is optional.' : 'Seed Audio voices the video: speech timed to the picture, with ambience and music. Put the words in quotes and describe the voice and sounds outside them, e.g. A calm man, rain outside: "We should go home."'} Comfy Cloud, credits: the cost shows on the button.</p>}
+          {ampliarRelay && <p className="hf-dica">{semRelay ? 'Install “RelayVSR (video upscale)” in Config Models to use it.' : 'RelayVSR enlarges the first 5 s of the video on your GPU, with the original sound. New in EasyComfee: not tested yet.'}</p>}
           {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '4k' ? '4K' : 'Full HD') : 'Full HD'}, no 2 s limit. The cost shows on the button.</p>}
           {expandirApi && metodoExp === 'reframe_ltx' && <p className="hf-dica">LTX Reframe keeps the video centered and invents the new edges in 1080p. It does not use the text.</p>}
           {ehMapa && <p className="hf-dica">Up to the first 20 seconds of the video. EXR keeps the real depth values (32-bit, Z channel), one file per frame.</p>}
@@ -972,7 +977,11 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
             {app.id === 'ampliar2x' && (
               <label>Model
                 <select className="hf-select" value={`${naNuvem ? 'nuvem' : 'local'}:${modeloAmpliar}`} onChange={(e) => escolherAmpliar(e.target.value)}>
-                  <optgroup label="Local · your GPU"><option value="local:ltx2x">LTX Pixel Upscaler 2× (up to 2 s)</option></optgroup>
+                  <optgroup label="Local · your GPU">
+                    <option value="local:ltx2x">LTX Pixel Upscaler 2× (up to 2 s)</option>
+                    <option value="local:relayvsr2">RelayVSR 2× (up to 5 s)</option>
+                    <option value="local:relayvsr4">RelayVSR 4× (up to 5 s)</option>
+                  </optgroup>
                   <optgroup label="Comfy Cloud · credits">
                     <option value="nuvem:flashvsr">FlashVSR (WaveSpeed)</option>
                     <option value="nuvem:topaz">Topaz Starlight Fast</option>

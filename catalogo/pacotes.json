@@ -1640,6 +1640,364 @@
    ]
   },
   {
+   "id": "ming",
+   "nome": "Ming-Image 0.2 Design",
+   "tipo": "imagem",
+   "descricao": "Ming-Image 0.2 Design (inclusionAI): images for design work, posters and layouts with text. Not tested in EasyComfee yet.",
+   "vram_min_gb": 16,
+   "modos": [
+    "image Ming-Image"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 24,
+    "ram_min": 64,
+    "medido": "Estimated from the files (not run here).",
+    "nota_limitado": "The 19.5 GB text encoder sits partly in RAM on 16 GB: slow."
+   },
+   "licenca": {
+    "nome": "mit",
+    "url": "https://huggingface.co/Comfy-Org/Ming-Image"
+   },
+   "arquivos": [
+    {
+     "arquivo": "ming_image_0.2_design_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Ming",
+     "repo": "Comfy-Org/Ming-Image",
+     "caminho": "diffusion_models/ming_image_0.2_design_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Ming-Image 0.2 Design (int8)",
+     "tamanho": 6175239953,
+     "licenca": "mit",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Ming",
+     "repo": "Comfy-Org/Ming-Image",
+     "caminho": "text_encoders/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Ling mini 2.0 text encoder (int8)",
+     "tamanho": 19507670525,
+     "licenca": "mit",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ming_image_vae_bf16.safetensors",
+     "pasta": "vae",
+     "subpasta": "Ming",
+     "repo": "Comfy-Org/Ming-Image",
+     "caminho": "vae/ming_image_vae_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "Ming-Image VAE",
+     "tamanho": 253816696,
+     "licenca": "mit",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "relayvsr",
+   "nome": "RelayVSR (video upscale)",
+   "tipo": "video",
+   "descricao": "RelayVSR: enlarges a video 2x or 4x and restores detail, one step per frame. Not tested in EasyComfee yet.",
+   "vram_min_gb": 12,
+   "modos": [
+    "Upscale 2x/4x (RelayVSR)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 12,
+    "vram_rec": 16,
+    "ram_min": 32,
+    "medido": "Estimated from the files (not run here)."
+   },
+   "licenca": {
+    "nome": "apache-2.0",
+    "url": "https://huggingface.co/Comfy-Org/RelayVSR"
+   },
+   "arquivos": [
+    {
+     "arquivo": "relayvsr_x2_lightx2v_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "RelayVSR",
+     "repo": "Comfy-Org/RelayVSR",
+     "caminho": "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "RelayVSR 2x (int8)",
+     "tamanho": 5163295248,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "relayvsr_x4_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "RelayVSR",
+     "repo": "Comfy-Org/RelayVSR",
+     "caminho": "diffusion_models/relayvsr_x4_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "RelayVSR 4x (int8)",
+     "tamanho": 5164179952,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "relayvsr_flash_vae_x2_fp32.safetensors",
+     "pasta": "vae",
+     "subpasta": "RelayVSR",
+     "repo": "Comfy-Org/RelayVSR",
+     "caminho": "vae/relayvsr_flash_vae_x2_fp32.safetensors",
+     "opcional": false,
+     "rotulo": "RelayVSR 2x VAE",
+     "tamanho": 127759464,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "relayvsr_flash_vae_x4_fp32.safetensors",
+     "pasta": "vae",
+     "subpasta": "RelayVSR",
+     "repo": "Comfy-Org/RelayVSR",
+     "caminho": "vae/relayvsr_flash_vae_x4_fp32.safetensors",
+     "opcional": false,
+     "rotulo": "RelayVSR 4x VAE",
+     "tamanho": 127759784,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "marigold",
+   "nome": "Marigold v2 (maps)",
+   "tipo": "imagem",
+   "descricao": "Marigold v2: depth, surface normals or albedo (color without light) from one photo, on Qwen Image Edit 2509. Not tested in EasyComfee yet.",
+   "vram_min_gb": 16,
+   "modos": [
+    "Depth / normals / albedo map"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 24,
+    "ram_min": 48,
+    "medido": "Estimated from the files (not run here).",
+    "nota_limitado": "Runs on Qwen Image Edit (20.5 GB): part of it sits in RAM, slower."
+   },
+   "licenca": {
+    "nome": "apache-2.0",
+    "url": "https://huggingface.co/Comfy-Org/marigold-v2-0"
+   },
+   "arquivos": [
+    {
+     "arquivo": "qwen_image_edit_2509_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Qwen",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "diffusion_models/qwen_image_edit_2509_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen Image Edit 2509 (int8)",
+     "tamanho": 20499083752,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_depth_log_stage2.safetensors",
+     "pasta": "loras",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "loras/marigold_v2_depth_log_stage2.safetensors",
+     "opcional": false,
+     "rotulo": "Depth LoRA",
+     "tamanho": 1703764632,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_normals.safetensors",
+     "pasta": "loras",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "loras/marigold_v2_normals.safetensors",
+     "opcional": false,
+     "rotulo": "Normals LoRA",
+     "tamanho": 1703764632,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_albedo.safetensors",
+     "pasta": "loras",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "loras/marigold_v2_albedo.safetensors",
+     "opcional": false,
+     "rotulo": "Albedo LoRA",
+     "tamanho": 1703764632,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_depth_log_stage2_vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "vae/marigold_v2_depth_log_stage2_vae.safetensors",
+     "opcional": false,
+     "rotulo": "Depth VAE",
+     "tamanho": 253806278,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_normals_vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "vae/marigold_v2_normals_vae.safetensors",
+     "opcional": false,
+     "rotulo": "Normals VAE",
+     "tamanho": 253806278,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_albedo_vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "vae/marigold_v2_albedo_vae.safetensors",
+     "opcional": false,
+     "rotulo": "Albedo VAE",
+     "tamanho": 253806278,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_depth_conditioning.safetensors",
+     "pasta": "embeddings",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "embeddings/marigold_v2_depth_conditioning.safetensors",
+     "opcional": false,
+     "rotulo": "Depth conditioning",
+     "tamanho": 2422904,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_normals_conditioning.safetensors",
+     "pasta": "embeddings",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "embeddings/marigold_v2_normals_conditioning.safetensors",
+     "opcional": false,
+     "rotulo": "Normals conditioning",
+     "tamanho": 2537592,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "marigold_v2_albedo_conditioning.safetensors",
+     "pasta": "embeddings",
+     "subpasta": "Marigold",
+     "repo": "Comfy-Org/marigold-v2-0",
+     "caminho": "embeddings/marigold_v2_albedo_conditioning.safetensors",
+     "opcional": false,
+     "rotulo": "Albedo conditioning",
+     "tamanho": 2573432,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "idol",
+   "nome": "Idol (photo to 3D splat)",
+   "tipo": "imagem",
+   "descricao": "Idol (a TripoSplat fine-tune): one photo becomes a 3D Gaussian splat and a mesh. Not tested in EasyComfee yet.",
+   "vram_min_gb": 8,
+   "modos": [
+    "3D splat (Idol)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 8,
+    "vram_rec": 12,
+    "ram_min": 16,
+    "medido": "Estimated from the files (not run here)."
+   },
+   "licenca": {
+    "nome": "apache-2.0, mit",
+    "url": "https://huggingface.co/Comfy-Org/Idol"
+   },
+   "arquivos": [
+    {
+     "arquivo": "idol_fp16.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Idol",
+     "repo": "Comfy-Org/Idol",
+     "caminho": "diffusion_models/idol_fp16.safetensors",
+     "opcional": false,
+     "rotulo": "Idol",
+     "tamanho": 741106994,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "dino_v3_vit_h_bf16.safetensors",
+     "pasta": "clip_vision",
+     "subpasta": "",
+     "repo": "Comfy-Org/Idol",
+     "caminho": "clip_vision/dino_v3_vit_h_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "DINOv3 ViT-H",
+     "tamanho": 1681247696,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "idol_decoder_fp16.safetensors",
+     "pasta": "vae",
+     "subpasta": "Idol",
+     "repo": "Comfy-Org/Idol",
+     "caminho": "vae/idol_decoder_fp16.safetensors",
+     "opcional": false,
+     "rotulo": "Idol decoder",
+     "tamanho": 576148442,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "flux2-vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Flux2",
+     "repo": "Comfy-Org/Idol",
+     "caminho": "vae/flux2-vae.safetensors",
+     "opcional": false,
+     "rotulo": "FLUX 2 VAE",
+     "tamanho": 336211292,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "birefnet.safetensors",
+     "pasta": "background_removal",
+     "subpasta": "",
+     "repo": "Comfy-Org/BiRefNet",
+     "caminho": "background_removal/birefnet.safetensors",
+     "opcional": false,
+     "rotulo": "BiRefNet (cut-out)",
+     "tamanho": 444473596,
+     "licenca": "mit",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
    "id": "pixeldit",
    "nome": "PixelDiT",
    "tipo": "imagem",

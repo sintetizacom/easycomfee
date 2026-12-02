@@ -62,6 +62,13 @@ REQ = {
     "sensenova": {"vram_min": 16, "vram_rec": 16, "ram_min": 32,
                   "medido": M16 + " The 17.6 GB model spills into system RAM."},
     "pixeldit": {"vram_min": 8, "vram_rec": 8, "ram_min": 16, "medido": M16},
+    # Adicionados em 01/12/2026 pelos templates oficiais, sem rodar nesta placa.
+    "ming": {"vram_min": 16, "vram_rec": 24, "ram_min": 64, "medido": "Estimated from the files (not run here).",
+             "nota_limitado": "The 19.5 GB text encoder sits partly in RAM on 16 GB: slow."},
+    "relayvsr": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": "Estimated from the files (not run here)."},
+    "marigold": {"vram_min": 16, "vram_rec": 24, "ram_min": 48, "medido": "Estimated from the files (not run here).",
+                 "nota_limitado": "Runs on Qwen Image Edit (20.5 GB): part of it sits in RAM, slower."},
+    "idol": {"vram_min": 8, "vram_rec": 12, "ram_min": 16, "medido": "Estimated from the files (not run here)."},
     "qwen21":{"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": M16},
     "qwen_edit": {"vram_min": 16, "vram_rec": 24, "ram_min": 48, "medido": M16 + " The 20.5 GB model spills into system RAM.",
                   "nota_limitado": "Runs, but part of the model sits in RAM: slower."},
@@ -329,6 +336,53 @@ pacote("sensenova", "SenseNova U1.6", "imagem",
        16, ["image SenseNova U1.6", "image with self-correction (SenseNova)"], [
     ("checkpoints", "SenseNova/sensenova_u1.6_8b_mot_int8_convrot.safetensors", SN, "checkpoints/sensenova_u1.6_8b_mot_int8_convrot.safetensors", False, "SenseNova U1.6 8B (int8)"),
     ("loras", "SenseNova/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors", SN, "loras/sensenova_u1.6_8b_mot_8step_lora_bf16.safetensors", False, "8-step LoRA"),
+])
+
+MI = "Comfy-Org/Ming-Image"
+pacote("ming", "Ming-Image 0.2 Design", "imagem",
+       "Ming-Image 0.2 Design (inclusionAI): images for design work, posters and layouts with text. Not tested in EasyComfee yet.",
+       16, ["image Ming-Image"], [
+    ("diffusion_models", "Ming/ming_image_0.2_design_int8_convrot.safetensors", MI, "diffusion_models/ming_image_0.2_design_int8_convrot.safetensors", False, "Ming-Image 0.2 Design (int8)"),
+    ("text_encoders", "Ming/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors", MI, "text_encoders/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors", False, "Ling mini 2.0 text encoder (int8)"),
+    ("vae", "Ming/ming_image_vae_bf16.safetensors", MI, "vae/ming_image_vae_bf16.safetensors", False, "Ming-Image VAE"),
+])
+
+RV = "Comfy-Org/RelayVSR"
+pacote("relayvsr", "RelayVSR (video upscale)", "video",
+       "RelayVSR: enlarges a video 2x or 4x and restores detail, one step per frame. Not tested in EasyComfee yet.",
+       12, ["Upscale 2x/4x (RelayVSR)"], [
+    ("diffusion_models", "RelayVSR/relayvsr_x2_lightx2v_int8_convrot.safetensors", RV, "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", False, "RelayVSR 2x (int8)"),
+    ("diffusion_models", "RelayVSR/relayvsr_x4_int8_convrot.safetensors", RV, "diffusion_models/relayvsr_x4_int8_convrot.safetensors", False, "RelayVSR 4x (int8)"),
+    ("vae", "RelayVSR/relayvsr_flash_vae_x2_fp32.safetensors", RV, "vae/relayvsr_flash_vae_x2_fp32.safetensors", False, "RelayVSR 2x VAE"),
+    ("vae", "RelayVSR/relayvsr_flash_vae_x4_fp32.safetensors", RV, "vae/relayvsr_flash_vae_x4_fp32.safetensors", False, "RelayVSR 4x VAE"),
+])
+
+MG = "Comfy-Org/marigold-v2-0"
+pacote("marigold", "Marigold v2 (maps)", "imagem",
+       "Marigold v2: depth, surface normals or albedo (color without light) from one photo, on Qwen Image Edit 2509. Not tested in EasyComfee yet.",
+       16, ["Depth / normals / albedo map"], [
+    ("diffusion_models", "Qwen/qwen_image_edit_2509_int8_convrot.safetensors", MG, "diffusion_models/qwen_image_edit_2509_int8_convrot.safetensors", False, "Qwen Image Edit 2509 (int8)"),
+    *[(pasta, f"Marigold/{arq}", MG, f"{pasta}/{arq}", False, rot) for pasta, arq, rot in (
+        ("loras", "marigold_v2_depth_log_stage2.safetensors", "Depth LoRA"),
+        ("loras", "marigold_v2_normals.safetensors", "Normals LoRA"),
+        ("loras", "marigold_v2_albedo.safetensors", "Albedo LoRA"),
+        ("vae", "marigold_v2_depth_log_stage2_vae.safetensors", "Depth VAE"),
+        ("vae", "marigold_v2_normals_vae.safetensors", "Normals VAE"),
+        ("vae", "marigold_v2_albedo_vae.safetensors", "Albedo VAE"),
+        ("embeddings", "marigold_v2_depth_conditioning.safetensors", "Depth conditioning"),
+        ("embeddings", "marigold_v2_normals_conditioning.safetensors", "Normals conditioning"),
+        ("embeddings", "marigold_v2_albedo_conditioning.safetensors", "Albedo conditioning"))],
+])
+
+IDL = "Comfy-Org/Idol"
+pacote("idol", "Idol (photo to 3D splat)", "imagem",
+       "Idol (a TripoSplat fine-tune): one photo becomes a 3D Gaussian splat and a mesh. Not tested in EasyComfee yet.",
+       8, ["3D splat (Idol)"], [
+    ("diffusion_models", "Idol/idol_fp16.safetensors", IDL, "diffusion_models/idol_fp16.safetensors", False, "Idol"),
+    ("clip_vision", "dino_v3_vit_h_bf16.safetensors", IDL, "clip_vision/dino_v3_vit_h_bf16.safetensors", False, "DINOv3 ViT-H"),
+    ("vae", "Idol/idol_decoder_fp16.safetensors", IDL, "vae/idol_decoder_fp16.safetensors", False, "Idol decoder"),
+    ("vae", "Flux2/flux2-vae.safetensors", IDL, "vae/flux2-vae.safetensors", False, "FLUX 2 VAE"),
+    ("background_removal", "birefnet.safetensors", "Comfy-Org/BiRefNet", "background_removal/birefnet.safetensors", False, "BiRefNet (cut-out)"),
 ])
 
 PD = "Comfy-Org/PixelDiT"

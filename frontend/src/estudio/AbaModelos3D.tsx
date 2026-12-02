@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, createElement } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, createElement } from 'react'
 import { api, urlImagem, type Referencia, type Tarefa } from '../api'
-import { BotaoNuvem } from './motor'
+import { BotaoNuvem, MotorCtx } from './motor'
 import { BotaoGerar, CartaoTarefa, SlotImagem, arquivos, mensagem, teclasRadio, useCusto, useTarefas, usarNaCaixa, TituloPagina } from './comum'
 
 // 3D: uma imagem (ou um texto) vira um modelo 3D (arquivo GLB) por um modelo de API da Comfy Cloud
@@ -8,7 +8,7 @@ import { BotaoGerar, CartaoTarefa, SlotImagem, arquivos, mensagem, teclasRadio, 
 // (/api/modelos3d). O resultado abre num palco grande, com luz, fundo, foto e historico.
 
 type Ajuste = { id: string; rotulo: string; tipo: 'select' | 'toggle'; padrao: string | boolean; opcoes: [string, string][]; dica: string; grupo?: string }
-type ModeloCat = { id: string; rotulo: string; modos: string[]; resumo: string; pontos: string[]; ajustes: Ajuste[] }
+type ModeloCat = { id: string; rotulo: string; local?: boolean; modos: string[]; resumo: string; pontos: string[]; ajustes: Ajuste[] }
 type Valores = Record<string, string | boolean>
 
 const PONTO_DE_PARTIDA = [
@@ -197,7 +197,10 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
   const pedido = { modelo: 'modelo3d', modelo_3d: modelo, textura_3d: textura, ajustes_3d: valores(modelo),
     prompt: porTexto ? texto.trim() : '', proporcao: '1:1', referencias: !porTexto && imagem ? [imagem.nome] : [],
     ...(porVistas ? { vistas_3d: vistasEnviadas } : {}) }
-  const pronto = naNuvem && !!cfg && (porTexto ? !!texto.trim() : !!imagem)
+  // Idol roda na placa (pacote "idol"); os outros sao de API, na Comfy Cloud.
+  const { instalados } = useContext(MotorCtx)
+  const semIdol = !!cfg?.local && !!instalados && !instalados.has('idol')
+  const pronto = !!cfg && (cfg.local ? !naNuvem && !semIdol : naNuvem) && (porTexto ? !!texto.trim() : !!imagem)
   const custo = useCusto(pronto ? pedido : null)
 
   const gerar = async () => {
@@ -312,7 +315,10 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
                 </div>
               </details>
             )}
-            {!naNuvem && <p className="hf-dica">The 3D models run on Comfy Cloud (credits). <BotaoNuvem /></p>}
+            {cfg?.local
+              ? (naNuvem ? <p className="hf-dica">{cfg.rotulo} runs on your GPU: switch the engine to Local.</p>
+                : semIdol ? <p className="hf-dica">Install “Idol (photo to 3D splat)” in Config Models to use it.</p> : null)
+              : !naNuvem && <p className="hf-dica">The 3D models run on Comfy Cloud (credits). <BotaoNuvem /></p>}
             <BotaoGerar rotulo="Generate 3D ✦" est={custo} desligado={!pronto} aoClicar={gerar} />
             {erro && <p className="hf-erro" role="alert">{erro}</p>}
           </aside>
