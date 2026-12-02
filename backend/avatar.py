@@ -125,6 +125,8 @@ API = {
     "heygen6": {"rotulo": "HeyGen Avatar 6", "limite": 300.0},
     "heygen6turbo": {"rotulo": "HeyGen Avatar 6 Turbo", "limite": 300.0},
     "aurora2": {"rotulo": "Creatify Aurora 2.0", "limite": 60.0},
+    # Pruna P-Video-2 Pro Avatar: foto + a sua fala; o no nao diz o limite, teto prudente de 60 s.
+    "pruna_avatar": {"rotulo": "Pruna P-Video-2 Pro Avatar", "limite": 60.0},
 }
 
 
@@ -163,6 +165,12 @@ def grafo_api(p, seed: int, prefixo: str):
         # O video sai na proporcao da foto e com o audio intacto.
         no = {"class_type": "CreatifyAurora2AvatarNode", "inputs": {
             "image": foto, "audio": fala, "resolution": "720p", "text_prompt": p.prompt or "",
+            "seed": seed % 2147483647}}
+    elif p.modelo_avatar == "pruna_avatar":
+        # A fala vem do audio enviado (o no tambem tem voz sintetica, que o app nao usa aqui).
+        no = {"class_type": "PrunaAvatarNode", "inputs": {
+            "image": foto, "speech": "audio", "speech.audio": fala,
+            "prompt": p.prompt or "The person is talking.", "resolution": "1080p", "enhance_prompt": True,
             "seed": seed % 2147483647}}
     else:
         raise ValueError("modelo de lip sync desconhecido")

@@ -586,7 +586,7 @@ export const MAX_PROMPT = 12000
 const LIMITES_PROMPT: Record<string, number> = {
   // video
   kling: 2500, runway: 1000, luma: 6000, flux3max: 50000, pixverse6: 5000, viduq3: 2000, viduq4: 5000,
-  ltx25api: 10000, pruna2: 5000, heygenvideo: 32000,
+  ltx25api: 10000, pruna2: 5000, pruna_pvideo2: 5000, heygenvideo: 32000,
   // imagem
   flux3api: 15000, recraft4: 10000, ideogram45: 10000, ideogram46: 10000, kling3img: 500, luma1: 6000,
   // genjutsu

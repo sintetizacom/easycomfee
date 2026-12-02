@@ -2022,6 +2022,12 @@ NUVEM.update({
                       campos={"series_amount": "disabled"}, prompt="prompt", seed="seed",
                       formato=("ar", "aspect_ratio", ["9:16", "2:3", "3:4", "1:1", "4:3", "3:2", "16:9", "21:9"]),
                       nivel=("resolution", ["2K", "4K"]), refs=("autogrow", "reference_images", 10)),
+    # Kling 4.0 Long Image (lido da nuvem em 30/11/2026, nao gerado): uma imagem comprida (pagina, infografico).
+    # A imagem enviada e o estilo (@Image1); o formato e o do proprio modelo.
+    "kling4long": _api("Kling 4.0 Long Image", "Kuaishou. A long scrolling image: web page, infographic, poster. Optional style image (@Image1).",
+                       "Kling4LongImageNode",
+                       campos={"skill": "webpage"}, prompt="skill.prompt", seed="skill.seed",
+                       nivel=("skill.resolution", ["1K", "2K"]), refs=("uma", "skill.style_image")),
     "briafibo2": _api("Bria FIBO 2.0", "Bria. Trained only on licensed images; safe for commercial use.",
                       "BriaImageGenerate",
                       campos={"structured_prompt": "", "resolution": "1MP", "moderation": "false"},
@@ -2825,16 +2831,16 @@ VIDEO_API.update({
     # Kling 4.0 (nos lidos da nuvem em 12/11/2026): ate 30 s, sem audio. Texto, imagem
     # inicial e primeiro+ultimo quadro (o no de imagem aceita os dois).
     "kling4": _vid(
-        "Kling 4.0", ["texto", "imagem", "primeiro_ultimo"], ["16:9", "9:16", "1:1", "21:9"], ["720p", "1080p"], 3, 30,
+        "Kling 4.0", ["texto", "imagem", "primeiro_ultimo"], ["16:9", "9:16", "1:1", "21:9"], ["720p", "1080p", "4K", "1080p HDR", "4K HDR"], 3, 30,
         sem_audio=True,
         texto=dict(no="Kling4TextToVideoNode", campos={"model": "kling-4.0"}, prompt="model.prompt", seed="model.seed",
                    ar=("model.aspect_ratio", ["16:9", "9:16", "1:1", "21:9"]),
-                   res=("model.resolution", ["720p", "1080p"]), dur=("model.duration", "int", 3, 30)),
+                   res=("model.resolution", ["720p", "1080p", "4k", "1080p HDR", "4k HDR"]), dur=("model.duration", "int", 3, 30)),
         imagem=dict(no="Kling4ImageToVideoNode", campos={"model": "kling-4.0"}, prompt="model.prompt",
-                    seed="model.seed", res=("model.resolution", ["720p", "1080p"]),
+                    seed="model.seed", res=("model.resolution", ["720p", "1080p", "4k", "1080p HDR", "4k HDR"]),
                     dur=("model.duration", "int", 3, 30), img="first_frame"),
         primeiro_ultimo=dict(no="Kling4ImageToVideoNode", campos={"model": "kling-4.0"}, prompt="model.prompt",
-                             seed="model.seed", res=("model.resolution", ["720p", "1080p"]),
+                             seed="model.seed", res=("model.resolution", ["720p", "1080p", "4k", "1080p HDR", "4k HDR"]),
                              dur=("model.duration", "int", 3, 30), img="first_frame", fim="last_frame")),
     # Luma Ray 3.2: o no de video recebe uma CADEIA de nos "Keyframe" (workflows.gerar_luma32);
     # por isso a familia propria. Nos lidos da nuvem em 12/11/2026, ainda nao gerado.
@@ -2860,6 +2866,41 @@ VIDEO_API.update({
         imagem=dict(no="Vidu4ImageToVideoNode", campos={"model": "Vidu Q4 Preview"}, prompt="model.prompt",
                     seed="model.seed", res=("model.resolution", ["540p", "720p", "1080p", "2K", "4K"]),
                     dur=("model.duration", "int", 3, 16), audio="model.audio", img="image")),
+    # Nos lidos da nuvem em 30/11/2026; ainda nao gerados de verdade.
+    # Creatify Boreal-H3: texto, primeiro quadro (e ultimo) ou ate 9 referencias.
+    "boreal_h3": _vid(
+        "Creatify Boreal-H3", ["texto", "imagem", "primeiro_ultimo", "referencia"], ["16:9", "9:16", "1:1", "4:3", "3:4"],
+        ["768p", "1088p", "2K"], 1, 15, sem_audio=True, max_referencias=9,
+        texto=dict(no="CreatifyBorealH3VideoNode", campos={"prompt_enhancement": "auto"}, prompt="prompt", seed="seed",
+                   ar=("aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4"]), res=("resolution", ["768p", "1088p", "2k"]),
+                   dur=("duration", "int", 1, 15)),
+        imagem=dict(no="CreatifyBorealH3VideoNode", campos={"prompt_enhancement": "auto", "aspect_ratio": "auto"},
+                    prompt="prompt", seed="seed", res=("resolution", ["768p", "1088p", "2k"]),
+                    dur=("duration", "int", 1, 15), img="first_frame"),
+        primeiro_ultimo=dict(no="CreatifyBorealH3VideoNode", campos={"prompt_enhancement": "auto", "aspect_ratio": "auto"},
+                             prompt="prompt", seed="seed", res=("resolution", ["768p", "1088p", "2k"]),
+                             dur=("duration", "int", 1, 15), img="first_frame", fim="last_frame"),
+        referencia=dict(no="CreatifyBorealH3ReferenceVideoNode", campos={"prompt_enhancement": "auto"}, prompt="prompt",
+                        seed="seed", ar=("aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4"]),
+                        res=("resolution", ["768p", "1088p", "2k"]), dur=("duration", "int", 1, 15),
+                        ref=("reference_images", "image_{}"))),
+    # Pruna P-Video-2 Pro: um no so; sem imagem e texto puro, com o primeiro quadro (e o ultimo) ou ate 9 referencias.
+    "pruna_pvideo2": _vid(
+        "Pruna P-Video-2 Pro", ["texto", "imagem", "primeiro_ultimo", "referencia"],
+        ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"], ["480p", "768p", "1080p", "2K", "4K"], 5, 14,
+        sem_audio=True, max_referencias=9,
+        **{m: dict(no="PrunaReferenceToVideoNode",
+                   campos={"model": "p-video-2-pro-reference", "model.mode": "speed", "model.enhance_prompt": "turbo",
+                           "model.keep_audio": False,
+                           **({} if m in ("texto", "referencia") else {"model.aspect_ratio": "adaptive"})},
+                   prompt="model.prompt", seed="model.seed",
+                   **({"ar": ("model.aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"])}
+                      if m in ("texto", "referencia") else {}),
+                   res=("model.resolution", ["480p", "768p", "1080p", "2k", "4k"]), dur=("model.duration", "str", 5, 14),
+                   **({"img": "model.first_frame"} if m in ("imagem", "primeiro_ultimo") else {}),
+                   **({"fim": "model.last_frame"} if m == "primeiro_ultimo" else {}),
+                   **({"ref": ("model.images", "image_{}")} if m == "referencia" else {}))
+           for m in ("texto", "imagem", "primeiro_ultimo", "referencia")}),
     "wan27": _vid(
         "Wan 2.7", ["texto", "imagem", "primeiro_ultimo", "referencia"], ["16:9", "9:16", "1:1", "4:3", "3:4"], ["720p", "1080p"], 2, 15,
         sem_audio=True, max_referencias=5,

@@ -29,7 +29,7 @@ MODELOS = {
     "sonilo15": {"rotulo": "Sonilo Music 1.5 (API)", "letra": False, "maximo": 360, "api": True,
                  "nos": ["SoniloMusic15"], "pesos": {}},
     # Efeitos sonoros por texto (ElevenLabs, 0,5 a 30 s): mesmo menu, mas sem letra nem final de musica.
-    "elevenlabs-sfx": {"rotulo": "ElevenLabs Sound Effects (API)", "letra": False, "maximo": 30, "minimo": 0.5, "api": True,
+    "elevenlabs-sfx": {"rotulo": "ElevenLabs Sound Effects v3 (API)", "letra": False, "maximo": 30, "minimo": 0.5, "api": True,
                        "sfx": True, "nos": ["ElevenLabsTextToSoundEffects"], "pesos": {}},
     "pika-music": {"rotulo": "Pika Music (API)", "letra": True, "maximo": 360, "api": True,
                    "nos": ["PikaMusicNode"], "pesos": {}},
@@ -358,7 +358,7 @@ def grafo_api(p, seed):
     def node(tipo, **inputs): return {"class_type": tipo, "inputs": inputs}
     descricao, dur = configuracao_geracao(p)
     if p.modelo_musica == "elevenlabs-sfx":
-        return {"gera": node("ElevenLabsTextToSoundEffects", text=p.prompt, model="eleven_sfx_v2",
+        return {"gera": node("ElevenLabsTextToSoundEffects", text=p.prompt, model="eleven_sfx_v3",
                              **{"model.duration": float(max(0.5, min(30, p.duracao_musica))), "model.loop": False,
                                 "model.prompt_influence": 0.3}, output_format="mp3_44100_192"),
                 "salva": node("SaveAudio", audio=["gera", 0], filename_prefix=f"editor/{nome_musica(p)}")}

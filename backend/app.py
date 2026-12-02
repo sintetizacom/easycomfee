@@ -304,7 +304,7 @@ class PedidoGeracao(Pedido):
     referencia_avatar: str = ""
     duracao_avatar: float = 0.0
     # Dois motores na aba Avatar, para comparar (14/10/2026).
-    modelo_avatar: str = Field("longcat", pattern="^(longcat|ltx23|kling|heygen|heygen6|heygen6turbo|aurora2|sync|veed)$")
+    modelo_avatar: str = Field("longcat", pattern="^(longcat|ltx23|kling|heygen|heygen6|heygen6turbo|aurora2|pruna_avatar|sync|veed)$")
     vertical_avatar: bool = False
     # Separar faixas: a musica vem da galeria (id) ou de um envio (refaudio_).
     separar_item: int = 0

@@ -95,7 +95,9 @@ async def de_api(grafo: dict) -> tuple[float, float] | None:
                    for k, v in no["inputs"].items() if not isinstance(v, list)}
         entradas = {k: {"connected": True} for k, v in no["inputs"].items() if isinstance(v, list)}
         # Grupos autogrow ("model.images.image_1"...): quantas imagens ligadas em cada um.
-        grupos: dict[str, int] = {}
+        # Os grupos que a expressao le e que ficaram vazios contam 0 (sem isso o Pruna, que soma
+        # as imagens do grupo, nao tinha preco no texto puro).
+        grupos: dict[str, int] = {g: 0 for g in (badge.get("depends_on") or {}).get("input_groups", [])}
         for k, v in no["inputs"].items():
             if isinstance(v, list) and "." in k:
                 g = k.rsplit(".", 1)[0]
