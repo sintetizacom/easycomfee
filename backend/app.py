@@ -2365,7 +2365,84 @@ async def separar_faixas(tarefa: Tarefa):
 ATUAL: asyncio.Task | None = None
 
 
+async def _nos_so_na_nuvem(tarefa) -> set[str]:
+    """Nos pagos do pedido que o ComfyUI local nao tem e a Comfy Cloud tem (vazio se nao for o caso).
+    Monta o grafo como o /api/estimar (sem enviar arquivos) so para ler os tipos de no."""
+    global MOTOR_CARREGADO
+    if comfy.na_nuvem() or not _eh_api(tarefa.pedido) or not chaves.chave():
+        return set()
+    locais = await comfy.nos_do_motor()
+    if locais is None:
+        return set()
+    antes = MOTOR_CARREGADO
+    so_estimando = comfy.SO_ESTIMANDO.set(True)
+    try:
+        grafo = await montar(Tarefa(tarefa.pedido.model_copy(deep=True)))
+    except Exception:
+        return set()
+    finally:
+        MOTOR_CARREGADO = antes
+        comfy.SO_ESTIMANDO.reset(so_estimando)
+    faltam = comfy.fora_do_motor(grafo, locais)
+    if not faltam:
+        return set()
+    import nuvem
+    try:
+        na_nuvem = (await nuvem.capacidades())[0]
+    except Exception:
+        return set()
+    return faltam if faltam <= na_nuvem else set()
+
+
+def _decodificar_mais_leve(grafo: dict, tentativa: int) -> dict | None:
+    """Os VAEDecodeTiled do grafo com menos memoria, para refazer so a decodificacao quando ela
+    estoura a placa (video LTX em 1080p, 03/12/2026: pediu 2,3 GB com 13,3 GB ja ocupados).
+    1a tentativa: ladrilhos espaciais de 256 (cerca de 1/4 da memoria, sem emenda no tempo).
+    2a: tambem pedacos de 64 quadros, com 16 de sobreposicao (pode amolecer de leve as emendas).
+    O ComfyUI guarda o que ja rodou, entao so a decodificacao se repete."""
+    novo, mudou = json.loads(json.dumps(grafo)), False
+    for no in novo.values():
+        if no.get("class_type") != "VAEDecodeTiled":
+            continue
+        ent = no["inputs"]
+        if tentativa == 1 and ent.get("tile_size", 512) > 256:
+            ent.update(tile_size=256, overlap=min(ent.get("overlap", 64), 64))
+            mudou = True
+        elif tentativa == 2 and ent.get("temporal_size", 64) > 64:
+            ent.update(tile_size=256, overlap=min(ent.get("overlap", 64), 64), temporal_size=64, temporal_overlap=16)
+            mudou = True
+    return novo if mudou else None
+
+
+def _faltou_memoria_ao_decodificar(erro: Exception) -> bool:
+    texto = getattr(erro, "bruto", "") or str(erro)
+    return "VAEDecodeTiled" in texto and ("out of memory" in texto.lower() or "OutOfMemory" in texto)
+
+
+async def _rodar(tarefa, grafo: dict, **espera):
+    """Envia e espera; se a decodificacao final estourar a memoria, refaz so ela, mais leve."""
+    for tentativa in (0, 1, 2):
+        try:
+            await submeter(tarefa, grafo)
+            await esperar_fim(tarefa, **espera)
+            return
+        except comfy.ErroComfy as e:
+            leve = _decodificar_mais_leve(grafo, tentativa + 1) if _faltou_memoria_ao_decodificar(e) else None
+            if leve is None:
+                raise
+            grafo = leve
+            tarefa.estado = "preparando"
+            tarefa.detalhe = "pouca memória ao decodificar; refazendo só essa etapa, em partes menores"
+            tarefa.aviso = "The video was decoded in smaller pieces to fit your GPU memory."
+            await anunciar(tarefa)
+
+
 async def _executar(tarefa):
+    if await _nos_so_na_nuvem(tarefa):
+        # O modelo pago e novo demais para o ComfyUI desta maquina: esta tarefa vai para a
+        # Comfy Cloud (contexto so desta Task); o motor da pessoa continua o mesmo.
+        comfy.NUVEM_TAREFA.set(True)
+        tarefa.aviso = "This model is newer than your ComfyUI, so it ran on Comfy Cloud (same credits)."
     if presets.usa_motor_flux3(tarefa.pedido) and not comfy.na_nuvem():
         # Esta tarefa inteira (envio, historico, leitura do resultado) fala
         # com o segundo motor. O contexto e desta Task; as outras nao mudam.
@@ -2391,8 +2468,7 @@ async def _executar(tarefa):
         await anunciar(tarefa)
         grafo = await montar(tarefa)
 
-        await submeter(tarefa, grafo)
-        await esperar_fim(tarefa)
+        await _rodar(tarefa, grafo)
 
     # O Ideogram às vezes devolve a tela "Image blocked by safety
     # filter". Não é filtro: medimos que tirar conteúdo não resolve e
@@ -2408,8 +2484,7 @@ async def _executar(tarefa):
         tarefa.pedido.seed = random.randint(0, 2**52)
         tarefa.variacoes_concluidas = 0
         grafo = await montar(tarefa)
-        await submeter(tarefa, grafo)
-        await esperar_fim(tarefa)
+        await _rodar(tarefa, grafo)
 
     # Variacoes: mesma entrada, seed nova. Cada uma e uma execucao
     # completa, entao cada uma entra na galeria por si — o que muda e
@@ -2421,8 +2496,7 @@ async def _executar(tarefa):
         tarefa.detalhe = f"variação {n}"
         await anunciar(tarefa)
         grafo = await montar(tarefa)
-        await submeter(tarefa, grafo)
-        await esperar_fim(tarefa, acumular=True)
+        await _rodar(tarefa, grafo, acumular=True)
 
 
 
@@ -2593,7 +2667,9 @@ async def esperar_fim(tarefa: Tarefa, timeout: float = 3600,
                 bruto = json.dumps(h["status"].get("messages"), ensure_ascii=False)
                 # Falha de nuvem vira explicacao; o resto sobe cru, com o
                 # traceback do motor, que e o que ajuda a depurar.
-                raise comfy.ErroComfy(chaves.traduzir_erro(bruto) or bruto[:1000])
+                erro = comfy.ErroComfy(chaves.traduzir_erro(bruto) or bruto[:1000])
+                erro.bruto = bruto  # inteiro: _rodar procura nele a falta de memoria na decodificacao
+                raise erro
             if tarefa.pedido.modelo == "musica" and tarefa.pedido.etapa_musica in ("letra", "partitura"):
                 # Rodada de revisao: nada foi gerado, so os rascunhos voltam.
                 tarefa.resultado_texto = json.dumps(

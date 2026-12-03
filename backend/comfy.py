@@ -25,6 +25,10 @@ MOTOR = contextvars.ContextVar("motor", default=BASE_PRINCIPAL)
 # Ligado durante o /api/estimar: o grafo e montado so para ler o preco, entao
 # enviar_imagem nao grava nada (antes cada mudanca na tela subia arquivos novos).
 SO_ESTIMANDO = contextvars.ContextVar("so_estimando", default=False)
+# Ligado numa tarefa de modelo pago cujo no o ComfyUI local ainda nao tem (ex.: MAGI-2, que so
+# existe no ComfyUI de desenvolvimento): so ESTA tarefa vai para a Comfy Cloud, com a chave da
+# pessoa; o motor escolhido continua o mesmo para o resto.
+NUVEM_TAREFA = contextvars.ContextVar("nuvem_tarefa", default=False)
 
 # ---- Local ou Comfy Cloud ------------------------------------------------
 # A API da nuvem e a do ComfyUI com o prefixo /api e a chave no cabecalho, entao
@@ -88,7 +92,7 @@ def escolher_seguro(valor: bool) -> None:
 
 
 def na_nuvem() -> bool:
-    return MODO["motor"] == "nuvem"
+    return MODO["motor"] == "nuvem" or NUVEM_TAREFA.get()
 
 
 def escolher_motor(modo: str) -> None:
@@ -207,6 +211,47 @@ async def nos_de_parceiro() -> set[str]:
         except Exception:
             return set()  # motor fora: o envio falha adiante com a mensagem do motor
     return _parceiros[base]
+
+
+_todos: dict[str, dict] = {}
+
+
+async def nos_do_motor() -> dict | None:
+    """O /object_info do motor LOCAL da tarefa (None se ele nao responde). Guardado por motor."""
+    base = MOTOR.get()
+    if base not in _todos:
+        try:
+            async with _cliente(120) as c:
+                r = await c.get(f"{base}/object_info")
+                r.raise_for_status()
+            _todos[base] = r.json()
+        except Exception:
+            return None
+    return _todos[base]
+
+
+def fora_do_motor(grafo: dict, info: dict) -> set[str]:
+    """Os nos do grafo que este motor nao roda: no que ele nao tem, ou uma opcao de lista que ele
+    nao conhece (ex.: Tripo "v3.5-20261108" num ComfyUI que so lista ate a 3.1)."""
+    fora = set()
+    for no in grafo.values():
+        tipo = no["class_type"]
+        spec = info.get(tipo)
+        if spec is None:
+            fora.add(tipo)
+            continue
+        if not spec.get("api_node"):
+            continue  # opcoes de nos comuns (arquivos de entrada, formatos) nao contam
+        entradas = {**spec.get("input", {}).get("required", {}), **spec.get("input", {}).get("optional", {})}
+        for campo, valor in no["inputs"].items():
+            if isinstance(valor, list) or campo not in entradas:
+                continue
+            s = entradas[campo]
+            opcoes = s[0] if s and isinstance(s[0], list) else (
+                s[1].get("options") if s and s[0] == "COMBO" and len(s) > 1 and isinstance(s[1], dict) else None)
+            if opcoes and all(isinstance(o, str) for o in opcoes) and isinstance(valor, str) and valor not in opcoes:
+                fora.add(tipo)
+    return fora
 
 
 # Identifica esta sessao no WebSocket do ComfyUI, para receber so os nossos eventos.
