@@ -1142,7 +1142,9 @@ async def _montar(tarefa: Tarefa):
                 max(cfg["duracao_min"], min(cfg["duracao_max"], p.duracao_video)),
                 imagem=refs[0] if refs else None, imagem_final=refs[1] if len(refs) > 1 else None,
                 com_audio=p.com_audio and not cfg.get("sem_audio"), prefixo=prefixo,
-                referencias=refs if p.modo_video == "referencia" else ())
+                referencias=refs if p.modo_video == "referencia" else (),
+                referencias_video=p.referencias_video if p.modo_video == "referencia" else (),
+                referencias_audio=p.referencias_audio if p.modo_video == "referencia" else ())
         return workflows.gerar_video_api(
             p.modelo_video, p.prompt, seed, p.modo_video,
             p.proporcao_video if p.proporcao_video in cfg["proporcoes"] else cfg["proporcoes"][0],
@@ -4150,7 +4152,9 @@ async def _modelos_base():
                   "proporcoes": v["proporcoes"], "resolucoes": v["resolucoes"],
                   "duracao_min": v["duracao_min"], "duracao_max": v["duracao_max"],
                   "sem_audio": bool(v.get("sem_audio")),
-                  "max_referencias": v.get("max_referencias")}
+                  "max_referencias": v.get("max_referencias"),
+                  "max_videos_referencia": v.get("max_videos_referencia"),
+                  "max_audios_referencia": v.get("max_audios_referencia")}
                  for k, v in presets.VIDEO_API.items()]
 
     limpar = {"id": "limpar_video",

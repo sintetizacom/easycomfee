@@ -98,6 +98,10 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const [fim, setFim] = useState<Referencia | null>(null)
   const [refs, setRefs] = useState<Referencia[]>([])
   const [fundo, setFundo] = useState<Referencia | null>(null)
+  // Videos e audios de referencia (MAGI-2): arquivos enviados para a pasta de entrada do motor.
+  const [refsVid, setRefsVid] = useState<{ nome: string; rotulo: string }[]>([])
+  const [refsAud, setRefsAud] = useState<{ nome: string; rotulo: string }[]>([])
+  const [subindo, setSubindo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   // Keyframes: each image and the second it appears (counted from 0).
   const [chaves, setChaves] = useState<Chave[]>([{ id: 1, img: null, seg: 0 }, { id: 2, img: null, seg: 5 }])
@@ -137,13 +141,22 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const duracaoOk = Math.max(dMin, Math.min(dMax, duracao))
 
   const refsOk = refs.slice(0, maxRefs)
+  const maxVids = gApi?.max_videos_referencia ?? 0, maxAuds = gApi?.max_audios_referencia ?? 0
+  const refsVidOk = refsVid.slice(0, maxVids), refsAudOk = refsAud.slice(0, maxAuds)
+  const subirRef = async (f: File, tipo: 'video' | 'audio') => {
+    setSubindo(true); setErro(null)
+    try {
+      const nome = tipo === 'video' ? (await api.enviarReferencia(f)).nome : (await api.enviarAudio(f)).nome
+      ;(tipo === 'video' ? setRefsVid : setRefsAud)((a) => [...a, { nome, rotulo: f.name }])
+    } catch (e) { setErro(mensagem(e)) } finally { setSubindo(false) }
+  }
   const ehChaves = modoOk === 'chaves'
   // Keyframes in time order, only the ones with an image, inside the clip length.
   const chavesOk = chaves.filter((c) => c.img).map((c) => ({ ...c, seg: Math.min(c.seg, duracaoOk) })).sort((x, y) => x.seg - y.seg)
   // Duas imagens no mesmo quadro: o backend fica com uma so (como em FerramentasLTX).
   const chavesRepetidas = ehChaves && chavesOk.some((c, i) => i > 0 && quadroChave(c.seg, duracaoOk) === quadroChave(chavesOk[i - 1].seg, duracaoOk))
   const ehRef = modoOk === 'referencia'
-  const faltaImagem = ehChaves ? chavesOk.length < 2 : ehRef ? refsOk.length === 0
+  const faltaImagem = ehChaves ? chavesOk.length < 2 : ehRef ? refsOk.length === 0 && refsVidOk.length === 0
     : (modoOk !== 'texto' && !inicio) || (modoOk === 'primeiro_ultimo' && !fim)
   // O Generate cinza so por falta de imagem nao dizia nada: com LTX 2.3, Wan 3.0 ou Runway
   // (so Image → Video) a aba trocava de modo sozinha e ficava so o quadro vazio
@@ -151,7 +164,7 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const soDeImagem = !modos.some((m) => m.id === 'texto')
   const faltaQual = !faltaImagem ? ''
     : ehChaves ? `Add at least 2 keyframe images (${chavesOk.length} added).`
-    : ehRef ? 'Add at least one reference image.'
+    : ehRef ? (maxVids ? 'Add at least one reference image or video.' : 'Add at least one reference image.')
     : modoOk === 'primeiro_ultimo' ? (!inicio && !fim ? 'Add the first and the last frame.' : !inicio ? 'Add the first frame.' : 'Add the last frame.')
     : `Add a start image${soDeImagem ? `: ${rotuloMotor} only makes video from an image` : ''}.`
   const motorPedido = motor
@@ -207,6 +220,8 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
         modelo: 'video', modelo_video: motorPedido, turbo, modo_video: modoOk, prompt, proporcao: '1:1',
         proporcao_video: proporcaoOk, resolucao_video: resolucaoOk, duracao_video: duracaoOk, com_audio: audio,
         referencias: ehChaves ? chavesOk.map((c) => c.img!.nome) : nomesRefs,
+        ...(ehRef && (refsVidOk.length || refsAudOk.length)
+          ? { referencias_video: refsVidOk.map((r) => r.nome), referencias_audio: refsAudOk.map((r) => r.nome) } : {}),
         ...(gApi ? {} : camposAjustes(ajustes, false)),
         ...camposLora,
         ...(ehRef && motor === 'ltx' && fundo ? { fundo_referencia: fundo.nome } : {}),
@@ -293,6 +308,22 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
             </div>
             <p className="hf-dica">Up to {maxRefs} people or objects, each on its own image. Refer to them in the prompt as @image1, @image2…
               {motor === 'ltx' ? ' The place tends to come from the photos: add a background image to choose it.' : ''}</p>
+            {(maxVids > 0 || maxAuds > 0) && ([['video', maxVids, refsVidOk, setRefsVid, 'video/*', 'Video', '@Video'],
+              ['audio', maxAuds, refsAudOk, setRefsAud, 'audio/*', 'Audio', '@Audio']] as const).map(([tipo, max, lista, mudar, aceita, rotulo, marca]) => max > 0 && (
+              <div key={tipo} className="hf-campo">
+                <span>{rotulo} references (optional, up to {max})</span>
+                <div className="hf-linha-controles">
+                  {lista.map((r, i) => (
+                    <span key={r.nome} className="hf-chip" title={r.rotulo}>{marca}{i + 1} · {r.rotulo.length > 24 ? r.rotulo.slice(0, 22) + '…' : r.rotulo}
+                      <button type="button" aria-label={`Remove ${r.rotulo}`} onClick={() => mudar((a) => a.filter((x) => x.nome !== r.nome))}> ×</button></span>
+                  ))}
+                  {lista.length < max && <label className="hf-botao-sec">{subindo ? 'Uploading…' : `+ ${rotulo}`}
+                    <input type="file" accept={aceita} className="hf-arquivo" disabled={subindo}
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void subirRef(f, tipo) }} /></label>}
+                </div>
+              </div>
+            ))}
+            {(maxVids > 0 || maxAuds > 0) && <p className="hf-dica">Refer to them in the prompt as @Video1, @Audio1… Each type is cut to 30 s in total; a video needs at least 2 s.</p>}
           </>
         )}
         {ehChaves && (

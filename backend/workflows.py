@@ -1600,7 +1600,8 @@ def gerar_api_generico(ficha, prompt, seed, proporcao, nivel, referencias=None, 
 
 
 def gerar_video_generico(cfg, modo, prompt, seed, proporcao, resolucao, duracao,
-                         imagem=None, imagem_final=None, com_audio=True, prefixo="video", referencias=()):
+                         imagem=None, imagem_final=None, com_audio=True, prefixo="video", referencias=(),
+                         referencias_video=(), referencias_audio=()):
     """Grafo de UM no de parceiro de video, a partir da ficha do modo em
     presets.VIDEO_API (familia "generico")."""
     f = cfg["nos"].get(modo)
@@ -1639,13 +1640,23 @@ def gerar_video_generico(cfg, modo, prompt, seed, proporcao, resolucao, duracao,
         else:
             ent[alvo] = [papel, 0]
     if f.get("ref"):
-        if not referencias:
+        if not referencias and not (f.get("ref_video") and referencias_video):
             raise ValueError("envie ao menos uma imagem de referência")
         limite = cfg.get("max_referencias") or len(referencias)
         base, molde = f["ref"]
         for i, nome in enumerate(list(referencias)[:limite]):
             g[f"ref{i}"] = {"class_type": "LoadImage", "inputs": {"image": nome}}
             ent[f"{base}.{molde.format(i + 1)}"] = [f"ref{i}", 0]
+    # Videos e audios de referencia (MAGI-2): arquivos da pasta de entrada do motor.
+    for papel, lista, carga, campo in (("ref_video", referencias_video, "LoadVideo", "file"),
+                                       ("ref_audio", referencias_audio, "LoadAudio", "audio")):
+        if not f.get(papel) or not lista:
+            continue
+        base, molde = f[papel]
+        limite = cfg.get("max_videos_referencia" if papel == "ref_video" else "max_audios_referencia") or len(lista)
+        for i, nome in enumerate(list(lista)[:limite]):
+            g[f"{papel}{i}"] = {"class_type": carga, "inputs": {campo: nome}}
+            ent[f"{base}.{molde.format(i + 1)}"] = [f"{papel}{i}", 0]
     g["gera"] = {"class_type": f["no"], "inputs": ent}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
                                                         "format": "auto", "codec": "auto"}}

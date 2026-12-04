@@ -2770,13 +2770,19 @@ VIDEO_API = {
 #   audio  entrada booleana do som
 #   img    entrada da imagem inicial ("autogrow:" = lista de quadros-chave)
 #   fim    entrada da imagem final (primeiro e ultimo quadro)
-def _vid(rotulo, modos, proporcoes, resolucoes, dmin, dmax, sem_audio=False, max_referencias=None, **nos):
+def _vid(rotulo, modos, proporcoes, resolucoes, dmin, dmax, sem_audio=False, max_referencias=None,
+         max_videos_referencia=None, max_audios_referencia=None, **nos):
     # ref=(entrada, nome do encaixe com {}) no modo "referencia": lista de imagens do no.
     ficha = {"familia": "generico", "rotulo": rotulo, "modos": modos, "proporcoes": proporcoes,
              "resolucoes": resolucoes, "duracao_min": dmin, "duracao_max": dmax,
              "sem_audio": sem_audio, "nos": nos}
     if max_referencias:
         ficha["max_referencias"] = max_referencias
+    # Videos e audios de referencia no modo "referencia" (so os nos que aceitam: ref_video / ref_audio).
+    if max_videos_referencia:
+        ficha["max_videos_referencia"] = max_videos_referencia
+    if max_audios_referencia:
+        ficha["max_audios_referencia"] = max_audios_referencia
     return ficha
 
 
@@ -2882,7 +2888,7 @@ VIDEO_API.update({
     # MAGI-2 (Sand AI), lido da nuvem em 01/12/2026, nao gerado: 1080p, 4 a 30 s, com som.
     "magi2": _vid(
         "MAGI-2", ["texto", "imagem", "primeiro_ultimo", "referencia"], ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
-        ["1080p"], 4, 30, max_referencias=10,
+        ["1080p"], 4, 30, max_referencias=10, max_videos_referencia=5, max_audios_referencia=5,
         texto=dict(no="Magi2TextToVideoApi", campos={"resolution": "1080p"}, prompt="prompt", seed="seed",
                    ar=("aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]), dur=("duration", "int", 4, 30),
                    audio="generate_audio"),
@@ -2893,7 +2899,9 @@ VIDEO_API.update({
                              img="first_frame", fim="last_frame"),
         referencia=dict(no="Magi2ReferenceToVideoApi", campos={"resolution": "1080p"}, prompt="prompt", seed="seed",
                         ar=("aspect_ratio", ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]), dur=("duration", "int", 4, 30),
-                        audio="generate_audio", ref=("reference_images", "image_{}"))),
+                        audio="generate_audio", ref=("reference_images", "image_{}"),
+                        # Videos e audios de referencia (@Video1, @Audio1): cada tipo ate 30 s no total.
+                        ref_video=("reference_videos", "video_{}"), ref_audio=("reference_audios", "audio_{}"))),
     # Nos lidos da nuvem em 30/11/2026; ainda nao gerados de verdade.
     # Creatify Boreal-H3: texto, primeiro quadro (e ultimo) ou ate 9 referencias.
     "boreal_h3": _vid(
