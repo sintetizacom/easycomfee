@@ -127,6 +127,9 @@ API = {
     "aurora2": {"rotulo": "Creatify Aurora 2.0", "limite": 60.0},
     # Pruna P-Video-2 Pro Avatar: foto + a sua fala; o no nao diz o limite, teto prudente de 60 s.
     "pruna_avatar": {"rotulo": "Pruna P-Video-2 Pro Avatar", "limite": 60.0},
+    # Lidos da nuvem em 06/12/2026, nao gerados. Os nos nao dizem o limite: teto prudente de 60 s.
+    "omnihuman2": {"rotulo": "ByteDance OmniHuman 2.0", "limite": 60.0},
+    "fabric_h3": {"rotulo": "VEED Fabric H3", "limite": 60.0},
 }
 
 
@@ -172,6 +175,15 @@ def grafo_api(p, seed: int, prefixo: str):
             "image": foto, "speech": "audio", "speech.audio": fala,
             "prompt": p.prompt or "The person is talking.", "resolution": "1080p", "enhance_prompt": True,
             "seed": seed % 2147483647}}
+    elif p.modelo_avatar == "omnihuman2":
+        # Fala ou canta o audio; o texto dirige a cena (opcional).
+        no = {"class_type": "ByteDanceTalkingAvatarNode", "inputs": {
+            "model": "OmniHuman 2.0", "model.image": foto, "model.audio": fala, "model.prompt": p.prompt or "",
+            "model.seed": seed % 2147483647}}
+    elif p.modelo_avatar == "fabric_h3":
+        # O texto dirige gestos, objetos, emocao e camera; o video dura o audio.
+        no = {"class_type": "VeedFabricH3Node", "inputs": {
+            "image": foto, "audio": fala, "prompt": p.prompt or "", "seed": seed % 2147483647, "resolution": "1080p"}}
     else:
         raise ValueError("modelo de lip sync desconhecido")
     return {

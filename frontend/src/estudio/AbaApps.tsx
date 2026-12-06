@@ -310,6 +310,8 @@ export const APPS: App[] = [
   { id: 'alpha', nome: 'Remove background', frase: 'Cuts out the subject with a clean alpha matte, no green screen: hair, smoke and glass included. Up to 6 s. Download it as a transparent video.', semTexto: true },
   { id: 'relight', nome: 'Relight', frase: 'Changes the light of an outdoor shot: pick the kind of light and where it comes from.', luz: true, semTexto: true, beta: true },
   { id: 'chroma', nome: 'Green screen', frase: 'Replaces the background with a flat chroma-key color and keeps the subject, so you can key it in any editor. Comfy Cloud (Bria), credits.', semTexto: true, beta: true },
+  { id: 'shotedit', nome: 'Edit from one frame', frase: 'Edit one frame in any image editor (recolor, remove, replace, add, relight) and LTX carries the change through the whole clip. Keeps size, timing and sound. Comfy Cloud, credits.', imagem: 'Edited frame', dica: 'Optional: describe the edit, e.g. make her jacket red', beta: true },
+  { id: 'compor', nome: 'Blend pasted element', frase: 'Paste something over your footage in an editor; LTX matches its light and color, softens the edges and adds shadows and reflections. Comfy Cloud, credits.', dica: 'Optional: what was pasted, e.g. a red umbrella in her left hand', beta: true },
   { id: 'fundo', nome: 'Swap background', frase: 'Keeps the subject and puts your image behind it, with matching edges. Comfy Cloud (Bria), credits.', semTexto: true, imagem: 'New background', beta: true },
   { id: 'estender', nome: 'Extend video', frase: 'Continues your clip with new footage that follows what you describe. Comfy Cloud (Grok or PixVerse), credits.', textoObrigatorio: true, dica: 'What happens next: she turns and walks down the street as the lights come on', beta: true },
   { id: 'audio', nome: 'Clean audio', frase: 'Removes background noise from the speech and evens out the volume. The picture stays untouched. Comfy Cloud (VEED), credits.', semTexto: true, beta: true },
@@ -382,6 +384,10 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const [corChroma, setCorChroma] = useState<'green' | 'broadcast' | 'blue'>('green')
   const chromaApi = app?.id === 'chroma'
   const fundoApi = app?.id === 'fundo'
+  // LTX por API: Shot Edit (quadro editado + numero do quadro) e Compositing (so o video + texto).
+  const shotApi = app?.id === 'shotedit'
+  const comporApi = app?.id === 'compor'
+  const [quadroEdit, setQuadroEdit] = useState(0)
   // Extend video: Grok ou PixVerse V6 (Comfy Cloud) e quantos segundos acrescentar.
   const [modeloExt, setModeloExt] = useState<'ext_grok' | 'ext_pixverse'>('ext_grok')
   const [segExt, setSegExt] = useState(5)
@@ -648,7 +654,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   }
   const videoArrastado = (dt: DataTransfer) => Array.from(dt.files).find((f) => f.type.startsWith('video/'))
   const bloqueado = naNuvem && !!app && SO_LOCAL.has(app.id) && !ampliarApi && !somApi && !hdrApi
-  const soNuvem = (chromaApi || fundoApi || estenderApi || audioApi || apagarApi) && !naNuvem
+  const soNuvem = (chromaApi || fundoApi || estenderApi || audioApi || apagarApi || shotApi || comporApi) && !naNuvem
   const semPlaca = app?.id === 'maquete' && !naNuvem && teto === null
   const pronto = app && !bloqueado && !soNuvem && !semPacote && !semRelay && !semPlaca && (!precisaVideo || video) && (!app.imagem || app.imagemOpcional || imagem) && (!apagarApi || !!mascara) && (!app.textoObrigatorio || (somApi && modeloFoley !== 'seedaudio_video') || !!texto.trim())
 
@@ -666,6 +672,12 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : estenderApi
     ? { modelo: 'limpar_video', metodo_video: modeloExt, prompt: texto.trim() || 'x', duracao_video: segExt, proporcao: '1:1',
+        referencias: video ? [`entrada:${video.nome}`] : [] }
+    : shotApi
+    ? { modelo: 'limpar_video', metodo_video: 'shot_ltx', prompt: texto.trim(), quadro_edicao: quadroEdit, proporcao: '1:1',
+        referencias: video && imagem ? [`entrada:${video.nome}`, imagem.nome] : [] }
+    : comporApi
+    ? { modelo: 'limpar_video', metodo_video: 'compor_ltx', prompt: texto.trim(), proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : fundoApi
     ? { modelo: 'limpar_video', metodo_video: 'fundo_bria', prompt: '', proporcao: '1:1',
@@ -705,6 +717,12 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (estenderApi) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: modeloExt, prompt: texto.trim(), duracao_video: segExt, proporcao: '1:1',
+          referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
+      } else if (shotApi) {
+        await api.gerar({ modelo: 'limpar_video', metodo_video: 'shot_ltx', prompt: texto.trim(), quadro_edicao: quadroEdit, proporcao: '1:1',
+          referencias: [`entrada:${video!.nome}`, imagem!.nome] } as Parameters<typeof api.gerar>[0])
+      } else if (comporApi) {
+        await api.gerar({ modelo: 'limpar_video', metodo_video: 'compor_ltx', prompt: texto.trim(), proporcao: '1:1',
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (fundoApi) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: 'fundo_bria', prompt: '', proporcao: '1:1',
@@ -1029,6 +1047,9 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
                 </select>
               </label>
             )}
+ {shotApi && <label>Frame (from 0)
+              <input type="number" className="hf-select" min={0} max={240} value={quadroEdit}
+                onChange={(e) => setQuadroEdit(Math.max(0, Math.min(240, Number(e.target.value) || 0)))} /></label>}
             {chromaApi && <Chips rotulo="Background" opcoes={[{ id: 'green', rotulo: 'Green' }, { id: 'broadcast', rotulo: 'Broadcast green' }, { id: 'blue', rotulo: 'Blue' }]} valor={corChroma} aoMudar={setCorChroma} />}
             {ehMapa && <label className="hf-toggle"><input type="checkbox" checked={exr} onChange={(e) => setExr(e.target.checked)} /> EXR too</label>}
             {app.id === 'maquete' && ladosTela.length > 0 && (

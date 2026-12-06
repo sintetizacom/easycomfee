@@ -180,10 +180,11 @@ def grafo_breeze(p, seed):
 
 
 def grafo_fish(p, seed):
-    """Fish Audio S2.1 Pro (Comfy Cloud): com uma gravacao clona a voz; sem ela, uma voz aleatoria."""
+    """Fish Audio S3 Pro (Comfy Cloud, 12/2026; antes S2.1 Pro): com uma gravacao clona a voz;
+    sem ela, uma voz aleatoria. O S3 nao tem temperatura nem top_p."""
     seed = seed % 2147483647
     g = {}
-    ent = {"text": p.prompt.strip(), "model": "s2.1-pro", "model.temperature": 0.7, "model.top_p": 0.7,
+    ent = {"text": p.prompt.strip(), "model": "s3-pro",
            "model.speed": 1.0, "model.volume": 0.0, "model.normalize": True, "seed": seed}
     if p.modo_voz == "clonar":
         g["amostra"] = {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_voz}}
@@ -234,6 +235,24 @@ def grafo_seed(p, seed):
     g["fala"] = {"class_type": "ByteDanceSeedAudio15", "inputs": ent}
     g["salva"] = {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}
     return g
+
+
+# Gemini TTS 3.8 (Comfy Cloud), lido da nuvem em 06/12/2026: vozes por idioma (vozes_gemini.json,
+# copiado do /object_info; o idioma do app escolhe a lista).
+import json as _json
+import pathlib as _pathlib
+VOZES_GEMINI = _json.loads((_pathlib.Path(__file__).with_name("vozes_gemini.json")).read_text(encoding="utf-8"))
+
+
+def grafo_gemini(p, seed):
+    """Gemini TTS: narra com uma voz pronta do idioma; o "como dizer" vira o estilo."""
+    idioma = VOZES_GEMINI.get(p.idioma_voz) or VOZES_GEMINI["English"]
+    voz = p.voz_gemini if p.voz_gemini in idioma["vozes"] else idioma["padrao"]
+    return {"fala": {"class_type": "GeminiTextToSpeech", "inputs": {
+                "model": "gemini-3.8-flash-tts", "text": p.prompt.strip()[:5000],
+                "language": idioma["lingua"], "language.voice": voz,
+                "style": (p.instrucao_voz or "").strip()[:300], "seed": seed % 2147483647}},
+            "salva": {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}}
 
 
 def grafo_isolar(p):

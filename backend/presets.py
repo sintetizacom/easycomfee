@@ -1238,6 +1238,9 @@ AMPLIAR = {
              "O clássico só interpola o que já existe."),
     "metodos": {
         "magnific": {"rotulo": "Magnific Upscale Creative (nuvem)", "nota": "Ampliação guiada por prompt via Comfy. Pode inventar detalhes; máximo de 25,3 MP.", "motor": "nuvem", "custo_usd": 0.172},
+        # Bria Upscale Exact (lido da nuvem em 06/12/2026, nao gerado): ate 4x mantendo o detalhe.
+        "bria": {"rotulo": "Bria Upscale Exact (nuvem)", "nota": "Amplia até 4x mantendo o detalhe original, sem inventar. Entrada até 16,8 MP.",
+                 "motor": "nuvem", "custo_usd": 0.1144},
         "topaz": {
             "rotulo": "Topaz (nuvem)",
             "nota": "Padrão da indústria para textura de pele e cabelo. Não "
@@ -1863,7 +1866,7 @@ MOTOR_POR_METODO = {
     # "nuvem" nao carrega nada na placa: e chamada de API. Sem isto, escolher
     # o Magnific faria o motor trocar de modelo local a toa.
     "reluz": {"direcional": "qwen", "clima": "klein", "nuvem": "nuvem"},
-    "ampliar": {"topaz": "nuvem", "magnific": "nuvem"},
+    "ampliar": {"topaz": "nuvem", "magnific": "nuvem", "bria": "nuvem"},
     "personagem": {"fiel": "klein", "rapido": "klein"},
 }
 
@@ -1946,7 +1949,10 @@ _SEEDREAM55_PRESETS = [
     "(1K) 1024x1024 (1:1)", "(1K) 880x1184 (3:4)", "(1K) 1184x880 (4:3)", "(1K) 1360x768 (16:9)",
     "(1K) 768x1360 (9:16)", "(1K) 832x1248 (2:3)", "(1K) 1248x832 (3:2)", "(1K) 1568x672 (21:9)",
     "(2K) 2048x2048 (1:1)", "(2K) 1776x2368 (3:4)", "(2K) 2368x1776 (4:3)", "(2K) 2736x1536 (16:9)",
-    "(2K) 1536x2736 (9:16)", "(2K) 1680x2512 (2:3)", "(2K) 2512x1680 (3:2)", "(2K) 3136x1344 (21:9)"]
+    "(2K) 1536x2736 (9:16)", "(2K) 1680x2512 (2:3)", "(2K) 2512x1680 (3:2)", "(2K) 3136x1344 (21:9)",
+    # 4K: lido da nuvem em 06/12/2026.
+    "(4K) 2880x2880 (1:1)", "(4K) 2448x3264 (3:4)", "(4K) 3264x2448 (4:3)", "(4K) 3840x2160 (16:9)",
+    "(4K) 2160x3840 (9:16)", "(4K) 2336x3504 (2:3)", "(4K) 3504x2336 (3:2)", "(4K) 4368x1872 (21:9)"]
 _IDEOGRAM46_PX = [
     "(1K) 1024x1024 (1:1)", "(1K) 896x1120 (4:5)", "(1K) 1120x896 (5:4)", "(1K) 864x1152 (3:4)",
     "(1K) 1152x864 (4:3)", "(1K) 832x1248 (2:3)", "(1K) 1248x832 (3:2)",
@@ -1978,12 +1984,12 @@ NUVEM.update({
                       prompt="prompt", seed="model.seed", formato=("px", "model.size_preset", _SEEDREAM_PRESETS),
                       refs=("autogrow", "model.images", 10)),
     # Nos lidos da nuvem em 30/11/2026; ainda nao gerados de verdade.
-    "seedream55": _api("Seedream 5.5", "ByteDance. The newest Seedream, up to 2K, transparent background.",
+    "seedream55": _api("Seedream 5.5", "ByteDance. The newest Seedream, up to 4K, transparent background.",
                        "ByteDanceSeedreamNodeV3",
                        campos={"model": "seedream 5.5", "model.background": "auto",
                                "model.watermark": False, "model.width": 2048, "model.height": 2048},
                        prompt="prompt", seed="model.seed", formato=("px", "model.size_preset", _SEEDREAM55_PRESETS),
-                       refs=("autogrow", "model.images", 10)),
+                       nivel=("", ["1K", "2K", "4K"]), refs=("autogrow", "model.images", 10)),
     "flux2pro": _api("FLUX 2 Pro", "Black Forest Labs. Fast, photographic, up to 8 references.", "Flux2ProImageNode",
                      campos={"prompt_upsampling": True}, prompt="prompt", seed="seed",
                      formato=("wh", "width", "height"), refs=("lote", "images", 8)),
@@ -1995,6 +2001,12 @@ NUVEM.update({
                      formato=("ar", "aspect_ratio", ["21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5",
                                                      "3:4", "5:7", "2:3", "9:16", "1:2", "9:21"]),
                      nivel=("resolution", ["1K", "2K", "4K"]), refs=("autogrow", "images", 10)),
+    # FLUX 3.1 (lido da nuvem em 06/12/2026, nao gerado): qualidade, ate 4K e 10 referencias.
+    "flux31api": _api("FLUX 3.1", "Black Forest Labs, hosted. The newest FLUX: up to 4K and 10 references.", "Flux31ImageNode",
+                      campos={"mode": "quality", "grounding": "auto", "safety_tolerance": 4}, prompt="prompt", seed="seed",
+                      formato=("ar", "aspect_ratio", ["21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5",
+                                                      "3:4", "5:7", "2:3", "9:16", "1:2", "9:21"]),
+                      nivel=("resolution", ["1K", "2K", "4K"]), refs=("autogrow", "images", 10)),
     "krea2large": _api("Krea 2 Large", "Krea. Rich, artistic photographic look.", "Krea2ImageNode",
                        campos={"model": "Krea 2 Large", "model.resolution": "1K", "model.creativity": "medium",
                                "model.moodboard_id": "", "model.moodboard_strength": 0.35},
@@ -2747,8 +2759,9 @@ VIDEO_API = {
                        "modos": ["texto", "imagem", "primeiro_ultimo", "referencia"],
                        "proporcoes": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
                        "resolucoes": ["480p", "720p"], "duracao_min": 4, "duracao_max": 30},
-    # Runway nao faz texto -> video; a proporcao vira pixels no proprio no.
-    "runway": {"rotulo": "Runway Gen-4", "modos": ["imagem", "primeiro_ultimo"],
+    # Runway nao faz texto -> video; a proporcao vira pixels no proprio no. O primeiro + ultimo
+    # quadro (RunwayFirstLastFrameNode) saiu da Comfy Cloud em 12/2026.
+    "runway": {"rotulo": "Runway Gen-4", "modos": ["imagem"],
                "proporcoes": ["16:9", "9:16", "1:1"], "resolucoes": ["720p"],
                "duracao_min": 5, "duracao_max": 10, "sem_audio": True},
     "luma": {"rotulo": "Luma Ray 3", "modos": ["texto", "imagem", "primeiro_ultimo"],
@@ -3297,13 +3310,17 @@ METODOS_API_VIDEO.update(METODOS_LIMPAR_AUDIO)
 # Mudar o formato do video inventando as bordas (Expand frame na nuvem): Luma Ray 3.2 Reframe.
 METODOS_REFRAME = {"reframe_luma": "LumaRay32VideoReframeNode", "reframe_ltx": "LtxApiVideoReframe"}
 # Os nos de API do LTX cobram por segundo do video de origem (o /api/estimar multiplica).
-METODOS_LTX_API_POR_SEGUNDO = {"ltx_up", "reframe_ltx", "hdr_ltx"}
+METODOS_LTX_API_POR_SEGUNDO = {"ltx_up", "reframe_ltx", "hdr_ltx", "shot_ltx", "compor_ltx"}
 # Os do Seed Audio 1.5 cobram por minuto do video de origem.
 METODOS_POR_MINUTO = {"seedaudio_video", "dub_seed"}
 METODOS_API_VIDEO.update(METODOS_REFRAME)
 # SDR -> HDR pela API do LTX (HLG, BT.2020, 10 bits; o audio nao e mantido).
 METODOS_HDR_API = {"hdr_ltx": "LtxApiVideoSdrToHdr"}
 METODOS_API_VIDEO.update(METODOS_HDR_API)
+# LTX por API (lidos da nuvem em 06/12/2026, nao gerados): Shot Edit leva a mudanca de um quadro
+# editado ao clipe todo; Compositing integra um elemento ja colado no video (luz, cor, sombra).
+METODOS_LTX_EDICAO = {"shot_ltx": "LtxApiVideoShotEdit", "compor_ltx": "LtxApiVideoCompositing"}
+METODOS_API_VIDEO.update(METODOS_LTX_EDICAO)
 # Apagar um objeto do video (Bria Eraser): a mascara pintada num quadro vira um video de mascara.
 METODOS_APAGAR = {"apagar_bria": "BriaVideoEraser"}
 METODOS_API_VIDEO.update(METODOS_APAGAR)

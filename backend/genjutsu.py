@@ -42,6 +42,9 @@ MODELOS = {
     "kling4_edit": {"rotulo": "Kling 4.0 Edit", "aberto": False, "max_refs": 0, "max_segundos": 15},
     "wan27_edit": {"rotulo": "Wan 2.7 Edit", "aberto": False, "max_refs": 0, "max_segundos": 10},
     "grok_edit": {"rotulo": "Grok Imagine Edit", "aberto": False, "max_refs": 0, "max_segundos": 15},
+    # Viggle Video Remix V4 (lido da nuvem em 06/12/2026, nao gerado): a pessoa do video vira o
+    # personagem da foto, com o mesmo movimento. O no nao diz o limite: teto prudente de 60 s.
+    "viggle": {"rotulo": "Viggle Video Remix", "aberto": False, "max_refs": 1, "max_segundos": 60},
     # Workflow do MDMZ (ver grafo_h3_swap). So na Comfy Cloud; tempo de GPU a medir.
     "h3_swap": {"rotulo": "MiniMax H3 Character Swap", "aberto": True, "max_refs": 1, "max_segundos": 8,
                 "pacote": "h3_swap", "segundos_gpu": 240},
@@ -218,6 +221,11 @@ def grafo_api(modelo, video, refs, prompt, seed, duracao, proporcao, prefixo, re
     elif modelo == "grok_edit":
         g["gera"] = no("GrokVideoEditNode", model="grok-imagine-video", prompt=prompt, video=["carga", 0],
                        seed=seed % 2147483647)
+    elif modelo == "viggle":
+        if not refs:
+            raise ValueError("envie a foto do personagem")
+        g["gera"] = no("ViggleVideoRemixNode", image=["ref0", 0], video=["carga", 0], model="V4",
+                       background="original", seed=seed % 2147483647)
     else:
         raise ValueError("modelo de Genjutsu desconhecido")
     g["salva"] = no("SaveVideo", video=["gera", 0], filename_prefix=prefixo, format="auto", codec="auto")

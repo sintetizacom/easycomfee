@@ -27,6 +27,8 @@ const DESCRICOES: Record<string, string> = {
   heygen6turbo: 'HeyGen Avatar 6 Turbo: faster and about half the price. 1080p.',
   aurora2: 'Creatify Aurora 2.0: talking or singing from one photo, keeps its framing. 720p, up to 60 s.',
   pruna_avatar: 'Pruna P-Video-2 Pro Avatar: a talking video from one photo and your audio. 1080p, up to 60 s.',
+  omnihuman2: 'ByteDance OmniHuman 2.0: a portrait that speaks or sings your audio. The text can direct the scene.',
+  fabric_h3: 'VEED Fabric H3: a talking video from one photo; the text directs gestures, emotion and camera. 1080p.',
 }
 
 // A foto e a voz ficam guardadas enquanto a pessoa anda pelas abas (useLembrado):

@@ -119,9 +119,10 @@ function fraseOrbita(giro: number, altura: string, extra = '') {
 const METODOS_AMPLIAR = [
   { id: 'seedvr', rotulo: 'SeedVR2 · best texture' }, { id: 'criativo', rotulo: 'Creative · invents detail' },
   { id: 'classico', rotulo: 'Classic · no new detail' }, { id: 'magnific', rotulo: 'Magnific · API' }, { id: 'topaz', rotulo: 'Topaz · API' },
+  { id: 'bria', rotulo: 'Bria Exact · API' },
 ]
 const ESCALAS_AMPLIAR: Record<string, number[]> = {
-  seedvr: [1.5, 2, 3, 4], criativo: [1.5, 2, 3, 4], classico: [1.5, 2, 3, 4], magnific: [2, 4, 8, 16], topaz: [2, 3, 4],
+  seedvr: [1.5, 2, 3, 4], criativo: [1.5, 2, 3, 4], classico: [1.5, 2, 3, 4], magnific: [2, 4, 8, 16], topaz: [2, 3, 4], bria: [1.5, 2, 3, 4],
 }
 const OTIMIZACOES = [
   { id: 'geral', rotulo: 'General' }, { id: 'retrato_suave', rotulo: 'Soft portrait' }, { id: 'pele_detalhe', rotulo: 'Skin detail' },
@@ -235,7 +236,7 @@ export default function AbaEditar() {
   const com3d = f?.id === 'anygles' && motorOrbita === 'orbita3d'
   const comFrase = f?.id === 'anygles' && motorOrbita !== 'krea' && !com3d
   const luzApi = f?.id === 'reluz' && metodoLuz === 'nuvem'
-  const ampliarApi = f?.id === 'ampliar' && (metodoAmpliar === 'magnific' || metodoAmpliar === 'topaz')
+  const ampliarApi = f?.id === 'ampliar' && (metodoAmpliar === 'magnific' || metodoAmpliar === 'topaz' || metodoAmpliar === 'bria')
   const escalasOk = ESCALAS_AMPLIAR[metodoAmpliar] ?? [2]
   const escalaOk = escalasOk.includes(escalaAmpliar) ? escalaAmpliar : escalasOk[0]
   const motorApi = comFrase && motorOrbita !== 'flux3ref'

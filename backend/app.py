@@ -283,7 +283,7 @@ class PedidoGeracao(Pedido):
     idioma_referencia_voz: str = Field("Portuguese", pattern="^(Portuguese|English|Spanish|German|Italian|French|Japanese|Chinese|Korean)$")
     modo_voz: str = Field("narrar", pattern="^(narrar|criar|clonar|limpar)$")
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
-    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio)$")
+    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio|gemini)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
     modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo|idol)$")
     textura_3d: bool = True
@@ -304,7 +304,7 @@ class PedidoGeracao(Pedido):
     referencia_avatar: str = ""
     duracao_avatar: float = 0.0
     # Dois motores na aba Avatar, para comparar (14/10/2026).
-    modelo_avatar: str = Field("longcat", pattern="^(longcat|ltx23|kling|heygen|heygen6|heygen6turbo|aurora2|pruna_avatar|sync|veed)$")
+    modelo_avatar: str = Field("longcat", pattern="^(longcat|ltx23|kling|heygen|heygen6|heygen6turbo|aurora2|pruna_avatar|omnihuman2|fabric_h3|sync|veed)$")
     vertical_avatar: bool = False
     # Separar faixas: a musica vem da galeria (id) ou de um envio (refaudio_).
     separar_item: int = 0
@@ -323,8 +323,10 @@ class PedidoGeracao(Pedido):
     transcricao_voz: str = ""
     instrucao_voz: str = ""
     falante_voz: str = Field("Ryan", max_length=20)  # so na nuvem (Qwen3-TTS)
+    # Gemini TTS: o nome completo da voz (voz.VOZES_GEMINI); fora da lista vira a padrao do idioma.
+    voz_gemini: str = Field("", max_length=120)
     # Genjutsu: referencias[0] e o video ("entrada:..."), o resto sao imagens.
-    modelo_genjutsu: str = Field("wan_animate2", pattern="^(wan_animate2|wan22_replace|h3_swap|higgsfield|kling_omni|aleph2|luma_edit|kling4_edit|wan27_edit|grok_edit|beeble_edit)$")
+    modelo_genjutsu: str = Field("wan_animate2", pattern="^(wan_animate2|wan22_replace|h3_swap|higgsfield|kling_omni|aleph2|luma_edit|kling4_edit|wan27_edit|grok_edit|beeble_edit|viggle)$")
     # So o MiniMax H3 Character Swap: quem sai do video (texto para o SAM 3),
     # se o Gemini escreve o prompt (pago, centavos) e o atalho Turbo.
     alvo_genjutsu: str = Field("person", max_length=120)
@@ -404,6 +406,8 @@ class PedidoGeracao(Pedido):
     quadros_referencias: list[int] = []
     forca_chaves: float = Field(0.7, ge=0.3, le=1.0)
     duracao_video: int = Field(5, ge=1, le=30)
+    # LTX Shot Edit: o numero do quadro (contado de 0) que a imagem editada substitui.
+    quadro_edicao: int = Field(0, ge=0, le=240)
     com_audio: bool = True
     prompt_automatico: bool = False
     tamanho_video: str = "1280x720"
@@ -981,7 +985,7 @@ async def _montar(tarefa: Tarefa):
     if p.modelo == "voz":
         tarefa.largura = tarefa.altura = 0
         tarefa.prompt_final = p.prompt
-        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio"):
+        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini"):
             if not comfy.na_nuvem():
                 raise ValueError("This voice tool runs on Comfy Cloud: switch the engine to Comfy Cloud.")
             if p.modo_voz == "limpar":
@@ -994,6 +998,8 @@ async def _montar(tarefa: Tarefa):
                 return voz.grafo_heygen(p, seed)
             if p.modelo_voz == "seedaudio":
                 return voz.grafo_seed(p, seed)
+            if p.modelo_voz == "gemini":
+                return voz.grafo_gemini(p, seed)
             return voz.grafo_elevenlabs(p, seed)
         return voz.grafo_nuvem(p, seed) if comfy.na_nuvem() else voz.grafo(p, seed)
 
@@ -1620,6 +1626,11 @@ async def _montar(tarefa: Tarefa):
                 tarefa.prompt_final = p.prompt
                 return workflows.estender_video_api(entrada, p.metodo_video, p.prompt.strip(), p.duracao_video,
                                                     seed, prefixo="editor/video_estendido")
+            if p.metodo_video in presets.METODOS_LTX_EDICAO:
+                tarefa.prompt_final = p.prompt
+                return workflows.editar_video_ltx_api(
+                    entrada, p.metodo_video, p.referencias[1] if len(p.referencias) > 1 else None,
+                    p.quadro_edicao, p.prompt.strip(), seed, prefixo="editor/video_ltx_edit")
             if p.metodo_video == "fundo_bria":
                 if len(p.referencias) < 2:
                     raise ValueError("envie a imagem do novo fundo")
@@ -1715,6 +1726,9 @@ async def _montar(tarefa: Tarefa):
                 p.magnific_semelhanca, p.magnific_fractalidade, prefixo)
         if p.escala_ampliar > 4:
             raise ValueError("Este método aceita até 4×")
+        if p.metodo_ampliar == "bria":
+            tarefa.prompt_final = ""
+            return workflows.ampliar_bria(p.referencias[0], p.escala_ampliar, seed, prefixo)
         if p.metodo_ampliar == "topaz":
             # O no recebe o tamanho FINAL em pixels, nao um fator. As
             # dimensoes vem do arquivo enviado, medidas no motor: usar as do
@@ -3269,10 +3283,11 @@ class PedidoMotor(Pedido):
 
 def _eh_api(p: PedidoGeracao) -> bool:
     return p.modelo in presets.NUVEM or p.modelo == "recorte" or (
+        p.modelo == "ampliar" and p.metodo_ampliar == "bria") or (
         p.modelo == "reluz" and p.metodo_luz == "nuvem") or (p.modelo == "avatar" and p.modelo_avatar in avatar.API) or (
         p.modelo == "genjutsu" and not genjutsu.MODELOS[p.modelo_genjutsu]["aberto"]) or (
         p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_API_VIDEO) or (
-        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio") or p.modo_voz == "limpar")) or (
+        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini") or p.modo_voz == "limpar")) or (
         p.modelo == "modelo3d" and p.modelo_3d != "idol") or (
         p.modelo == "musica" and bool(musica.MODELOS.get(p.modelo_musica, {}).get("api"))) or (
         p.modelo == "video" and (p.modelo_video in presets.VIDEO_API
@@ -4543,7 +4558,7 @@ async def gerar(pedido: PedidoGeracao):
                                          "https://www.patreon.com/MDMZ/posts/h3-character-172119619 e coloque em backend/terceiros.")
             if len(pedido.referencias) < 2:
                 raise HTTPException(400, "Envie a foto do personagem.")
-        if not pedido.prompt.strip() and pedido.modelo_genjutsu not in ("wan_animate2", "wan22_replace", "h3_swap"):
+        if not pedido.prompt.strip() and pedido.modelo_genjutsu not in ("wan_animate2", "wan22_replace", "h3_swap", "viggle"):
             raise HTTPException(400, "Descreva o que muda no vídeo.")
         pedido.lote = pedido.variacoes = 1
 
@@ -4554,6 +4569,8 @@ async def gerar(pedido: PedidoGeracao):
             raise HTTPException(400, "ElevenLabs narrates with its ready voices, up to 5,000 characters.")
         if pedido.modelo_voz == "breeze" and (pedido.modo_voz not in ("criar", "clonar") or len(pedido.prompt) > 1000):
             raise HTTPException(400, "Breeze designs a voice or clones one, up to 1,000 characters.")
+        if pedido.modelo_voz == "gemini" and (pedido.modo_voz != "narrar" or len(pedido.prompt) > 5000):
+            raise HTTPException(400, "Gemini TTS narrates with its ready voices, up to 5,000 characters.")
         if pedido.modelo_voz == "heygen" and (pedido.modo_voz != "clonar" or len(pedido.prompt) > 5000):
             raise HTTPException(400, "HeyGen Voice only clones a recording, with up to 5000 characters of text.")
         if pedido.modelo_voz == "fish" and pedido.modo_voz == "criar":
@@ -4693,6 +4710,12 @@ async def vozes_minhas_remover(voz_id: str):
     if not minhas_vozes.remover(voz_id):
         raise HTTPException(404, "Voice not found.")
     return {"ok": True}
+
+
+@app.get("/api/voz/gemini")
+async def vozes_gemini():
+    """As vozes do Gemini TTS por idioma do app (a tela monta a lista daqui)."""
+    return {k: {"padrao": v["padrao"], "vozes": v["vozes"]} for k, v in voz.VOZES_GEMINI.items()}
 
 
 @app.get("/api/voz")

@@ -4964,3 +4964,36 @@ def splat_idol(imagem, seed=42, prefixo="editor/modelo3d"):
         # O SaveGLB precisa se chamar "salva": e dele que comfy.py le o resultado.
         "salva": {"class_type": "SaveGLB", "inputs": {"mesh": ["malha", 0], "filename_prefix": prefixo}},
     }
+
+
+def ampliar_bria(imagem, escala=2.0, seed=42, prefixo="ampliado"):
+    """Bria Upscale Exact (Comfy Cloud): ate 4x, mantendo o detalhe (nao inventa). Reduz sozinho
+    uma entrada grande demais (auto_downscale)."""
+    return {"foto": {"class_type": "LoadImage", "inputs": {"image": imagem}},
+            "amplia": {"class_type": "BriaUpscaleExact", "inputs": {
+                "image": ["foto", 0], "upscale_factor": float(max(1.0, min(4.0, escala))),
+                "seed": max(1, seed % 4294967295), "auto_downscale": True, "moderation": "false"}},
+            "salva": {"class_type": "SaveImage", "inputs": {"images": ["amplia", 0], "filename_prefix": prefixo}}}
+
+
+def editar_video_ltx_api(entrada, metodo, imagem=None, quadro=0, prompt="", seed=42, prefixo="editor/video_ltx_edit"):
+    """LTX por API: "shot_ltx" leva a mudanca de um quadro editado (imagem no quadro `quadro`) ao clipe
+    todo; "compor_ltx" integra o que foi colado no video. Os dois mantem tamanho, cadencia e audio."""
+    g = {"carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}}}
+    if metodo == "shot_ltx":
+        if not imagem:
+            raise ValueError("envie o quadro editado")
+        g["quadro"] = {"class_type": "LoadImage", "inputs": {"image": imagem}}
+        g["gera"] = {"class_type": "LtxApiVideoShotEdit", "inputs": {
+            "video": ["carga", 0], "stills": "1", "stills.image_1": ["quadro", 0],
+            "stills.frame_1": max(0, min(240, int(quadro))),
+            # O quadro editado manda no resultado; o texto e opcional (o padrao do no).
+            "prompt": prompt or "Apply the edit.", "edit_strength": 1.0, "seed": seed % 4294967295}}
+    elif metodo == "compor_ltx":
+        g["gera"] = {"class_type": "LtxApiVideoCompositing", "inputs": {
+            "video": ["carga", 0], "prompt": prompt, "seed": seed % 4294967295}}
+    else:
+        raise ValueError("método de edição LTX desconhecido")
+    g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
+                                                        "format": "auto", "codec": "auto"}}
+    return g
