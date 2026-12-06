@@ -365,15 +365,17 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
   const [erro, setErro] = useState<string | null>(null)
   // Upscale: o modelo escolhido na caixa. LTX (sua placa) ou um ampliador da Comfy Cloud, que troca o motor.
   const [escolhaAmpliar, setEscolhaAmpliar] = useState('ltx2x')
-  const modeloAmpliar = naNuvem ? (['flashvsr', 'topaz', 'ltx_up'].includes(escolhaAmpliar) ? escolhaAmpliar : 'flashvsr')
+  const modeloAmpliar = naNuvem ? (['flashvsr', 'topaz', 'ltx_up', 'flux_up'].includes(escolhaAmpliar) ? escolhaAmpliar : 'flashvsr')
     : (['relayvsr2', 'relayvsr4'].includes(escolhaAmpliar) ? escolhaAmpliar : 'ltx2x')
   // RelayVSR: aberto, na sua placa (pacote "relayvsr"), 2x ou 4x dos primeiros 5 s.
   const ampliarRelay = app?.id === 'ampliar2x' && modeloAmpliar.startsWith('relayvsr')
   const semRelay = ampliarRelay && !!instalados && !instalados.has('relayvsr')
   const ampliarApi = app?.id === 'ampliar2x' && naNuvem && modeloAmpliar !== 'ltx2x'
   // LTX API Upscale: Full HD ou 4K (os outros ampliadores da nuvem saem em Full HD).
-  const [resAmpliar, setResAmpliar] = useState<'1080p' | '4k'>('4k')
-  const resolucaoAmpliar = modeloAmpliar === 'ltx_up' ? resAmpliar : '1080p'
+  const [resAmpliar, setResAmpliar] = useState<'1080p' | '2k' | '4k'>('4k')
+  // FLUX: Creative inventa detalhe; Faithful (precise) so afia.
+  const [modoFlux, setModoFlux] = useState<'creative' | 'precise'>('creative')
+  const resolucaoAmpliar = modeloAmpliar === 'ltx_up' ? (resAmpliar === '2k' ? '4k' : resAmpliar) : modeloAmpliar === 'flux_up' ? resAmpliar : '1080p'
   const escolherAmpliar = useEscolha(setEscolhaAmpliar)
   // Foley: o som do LTX (sua placa) ou, na Comfy Cloud, efeitos (Mirelo) ou musica (Sonilo) para o video.
   const [escolhaFoley, setEscolhaFoley] = useState('ltxfoley')
@@ -689,7 +691,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
     ? { modelo: 'limpar_video', metodo_video: modeloFoley, prompt: texto.trim(), proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : ampliarApi || ampliarRelay
-    ? { modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, prompt: '', proporcao: '1:1',
+    ? { modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, modo_ampliar_video: modoFlux, prompt: '', proporcao: '1:1',
         referencias: video ? [`entrada:${video.nome}`] : [] }
     : ehMapa
     ? { modelo: 'profundidade_video', prompt: '', proporcao: '1:1', referencias: video ? [`entrada:${video.nome}`] : [] }
@@ -734,7 +736,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
         await api.gerar({ modelo: 'limpar_video', metodo_video: modeloFoley, prompt: texto.trim(), proporcao: '1:1',
           referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (ampliarApi || ampliarRelay) {
-        await api.gerar({ modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, prompt: '',
+        await api.gerar({ modelo: 'limpar_video', metodo_video: modeloAmpliar, resolucao_video_api: resolucaoAmpliar, modo_ampliar_video: modoFlux, prompt: '',
           proporcao: '1:1', referencias: [`entrada:${video!.nome}`] } as Parameters<typeof api.gerar>[0])
       } else if (ehMapa) {
         await api.gerar({ modelo: 'profundidade_video', prompt: '', proporcao: '1:1', mapa_cor: corMapa, exr,
@@ -987,7 +989,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
             placeholder={app.dica ?? 'Optional: describe what you want to see…'} /><Contador texto={texto} limite={MAX_PROMPT} /></>}
           {somApi && <p className="hf-dica">{modeloFoley === 'mirelo' ? 'Mirelo makes sound effects synced to the video (speech is kept). Text is optional.' : modeloFoley === 'sonilo' ? 'Sonilo composes music that fits the video. Text is optional.' : 'Seed Audio voices the video: speech timed to the picture, with ambience and music. Put the words in quotes and describe the voice and sounds outside them, e.g. A calm man, rain outside: "We should go home."'} Comfy Cloud, credits: the cost shows on the button.</p>}
           {ampliarRelay && <p className="hf-dica">{semRelay ? 'Install “RelayVSR (video upscale)” in Config Models to use it.' : 'RelayVSR enlarges the first 5 s of the video on your GPU, with the original sound. New in EasyComfee: not tested yet.'}</p>}
-          {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '4k' ? '4K' : 'Full HD') : 'Full HD'}, no 2 s limit. The cost shows on the button.</p>}
+          {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '1080p' ? 'Full HD' : '4K') : modeloAmpliar === 'flux_up' ? ({ '1080p': 'Full HD', '2k': '2K', '4k': '4K' }[resAmpliar]) : 'Full HD'}, no 2 s limit.{modeloAmpliar === 'flux_up' ? (modoFlux === 'creative' ? ' Creative invents fine detail (best for generated video).' : ' Faithful only sharpens (faces, products, real footage).') : ''} The cost shows on the button.</p>}
           {expandirApi && metodoExp === 'reframe_ltx' && <p className="hf-dica">LTX Reframe keeps the video centered and invents the new edges in 1080p. It does not use the text.</p>}
           {ehMapa && <p className="hf-dica">Up to the first 20 seconds of the video. EXR keeps the real depth values (32-bit, Z channel), one file per frame.</p>}
           {!(app.id === 'maquete' && modoMaquete === 'avancado') && <div className="hf-linha-controles">
@@ -1004,11 +1006,16 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
                     <option value="nuvem:flashvsr">FlashVSR (WaveSpeed)</option>
                     <option value="nuvem:topaz">Topaz Starlight Fast</option>
                     <option value="nuvem:ltx_up">LTX API Upscale (Full HD or 4K)</option>
+                    <option value="nuvem:flux_up">FLUX Video Upscale (Full HD, 2K or 4K, up to 20 s)</option>
                   </optgroup>
                 </select>
               </label>
             )}
-            {ampliarApi && modeloAmpliar === 'ltx_up' && <Chips rotulo="Size" opcoes={[{ id: '1080p', rotulo: 'Full HD' }, { id: '4k', rotulo: '4K' }]} valor={resAmpliar} aoMudar={setResAmpliar} />}
+            {ampliarApi && modeloAmpliar === 'ltx_up' && <Chips rotulo="Size" opcoes={[{ id: '1080p', rotulo: 'Full HD' }, { id: '4k', rotulo: '4K' }]} valor={resAmpliar === '2k' ? '4k' : resAmpliar} aoMudar={setResAmpliar} />}
+            {ampliarApi && modeloAmpliar === 'flux_up' && <>
+              <Chips rotulo="Size" opcoes={[{ id: '1080p', rotulo: 'Full HD' }, { id: '2k', rotulo: '2K' }, { id: '4k', rotulo: '4K' }]} valor={resAmpliar} aoMudar={setResAmpliar} />
+              <Chips rotulo="Mode" opcoes={[{ id: 'creative', rotulo: 'Creative' }, { id: 'precise', rotulo: 'Faithful' }]} valor={modoFlux} aoMudar={setModoFlux} />
+            </>}
             {app.id === 'foley' && (
               <label>Model
                 <select className="hf-select" value={`${naNuvem ? 'nuvem' : 'local'}:${modeloFoley}`} onChange={(e) => escolherFoley(e.target.value)}>

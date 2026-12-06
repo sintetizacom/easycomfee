@@ -3287,6 +3287,8 @@ SEGUNDOS_RELAYVSR = 5.0
 METODOS_API_VIDEO = {"flashvsr": "WavespeedFlashVSRNode", "topaz": "TopazVideoEnhanceV2",
                      # LTX API Upscale: 1080p ou 4K (cobra por segundo do video).
                      "ltx_up": "LtxApiVideoUpscale",
+                     # FLUX Video Upscale (lido da nuvem em 06/12/2026, nao gerado): 1080p, 2K ou 4K, 1 a 20 s.
+                     "flux_up": "FluxVideoUpscaleNodeV2",
                      # Som para o video (o video original fica, o audio vem do no): efeitos ou musica.
                      "mirelo": "MireloVideoToSFX", "sonilo": "SoniloVideoToMusic",
                      # Seed Audio 1.5: fala, ambiente e musica sincronizados ao video (o texto falado entre aspas).
@@ -3310,7 +3312,7 @@ METODOS_API_VIDEO.update(METODOS_LIMPAR_AUDIO)
 # Mudar o formato do video inventando as bordas (Expand frame na nuvem): Luma Ray 3.2 Reframe.
 METODOS_REFRAME = {"reframe_luma": "LumaRay32VideoReframeNode", "reframe_ltx": "LtxApiVideoReframe"}
 # Os nos de API do LTX cobram por segundo do video de origem (o /api/estimar multiplica).
-METODOS_LTX_API_POR_SEGUNDO = {"ltx_up", "reframe_ltx", "hdr_ltx", "shot_ltx", "compor_ltx"}
+METODOS_LTX_API_POR_SEGUNDO = {"ltx_up", "reframe_ltx", "hdr_ltx", "shot_ltx", "compor_ltx", "flux_up"}
 # Os do Seed Audio 1.5 cobram por minuto do video de origem.
 METODOS_POR_MINUTO = {"seedaudio_video", "dub_seed"}
 METODOS_API_VIDEO.update(METODOS_REFRAME)

@@ -441,6 +441,8 @@ class PedidoGeracao(Pedido):
     idioma_destino: str = Field("English", pattern="^(English|Portuguese|Spanish|French|German|Italian|Japanese|Chinese|Korean)$")
     # Resolucao final dos ampliadores por API (flashvsr / topaz).
     resolucao_video_api: str = Field("1080p", pattern="^(720p|1080p|2k|4k|2K|4K)$")
+    # FLUX Video Upscale: "creative" inventa detalhe, "precise" so afia.
+    modo_ampliar_video: str = Field("creative", pattern="^(creative|precise)$")
     # Especificos do metodo Magnific dentro do Reluz.
     estilo_luz: str = "standard"
     forca_luz: int = Field(100, ge=0, le=100)
@@ -1643,7 +1645,7 @@ async def _montar(tarefa: Tarefa):
                 tarefa.prompt_final = p.prompt
                 return workflows.som_video_api(entrada, p.metodo_video, p.prompt, seed,
                                                prefixo="editor/video_som_api")
-            return workflows.ampliar_video_api(entrada, p.metodo_video, p.resolucao_video_api,
+            return workflows.ampliar_video_api(entrada, p.metodo_video, p.resolucao_video_api, modo=p.modo_ampliar_video,
                                                prefixo="editor/video_ampliado_api")
 
         if p.metodo_video in presets.METODOS_RELAYVSR:

@@ -1691,7 +1691,7 @@ def gerar_luma32(modo, prompt, seed, resolucao, duracao, imagem, imagem_final=No
     return g
 
 
-def ampliar_video_api(entrada, metodo, resolucao="1080p", prefixo="video_ampliado_api"):
+def ampliar_video_api(entrada, metodo, resolucao="1080p", prefixo="video_ampliado_api", modo="creative"):
     """Ampliacao de video por um no de parceiro. `resolucao`: 1080p ou 4k (o FlashVSR tambem 720p e 2K)."""
     g = {"carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}}}
     if metodo == "flashvsr":
@@ -1704,6 +1704,13 @@ def ampliar_video_api(entrada, metodo, resolucao="1080p", prefixo="video_ampliad
                      "inputs": {"video": ["carga", 0], "upscaler_model": "Starlight (Astra) Fast",
                                 "upscaler_model.upscaler_resolution": alvo, "interpolation_model": "Disabled",
                                 "dynamic_compression_level": "Low"}}
+    elif metodo == "flux_up":
+        # "creative" inventa detalhe fino (video gerado); "precise" so afia (rostos, produto, filmagem real).
+        alvo = {"1080p": "1080p", "2k": "2K", "4k": "4K"}.get(resolucao.lower(), "2K")
+        g["gera"] = {"class_type": "FluxVideoUpscaleNodeV2",
+                     "inputs": {"video": ["carga", 0], "target_resolution": alvo,
+                                "mode": modo if modo in ("creative", "precise") else "creative", "prompt": "",
+                                "auto_downscale": True, "safety_tolerance": 2, "seed": 42}}
     elif metodo == "ltx_up":
         alvo = "4k" if resolucao.lower() in ("4k", "2k") else "1080p"
         g["gera"] = {"class_type": "LtxApiVideoUpscale",
