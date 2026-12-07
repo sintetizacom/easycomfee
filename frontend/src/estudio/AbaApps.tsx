@@ -1382,9 +1382,9 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
         {minhas.map((t) => t.alpha && t.estado === 'pronto' ? (
           <div key={t.id} className="hf-com-exr">
             {/* O recorte (video transparente) sobre um xadrez, e nao a mascara preta e branca. */}
+            {/* Sem botoes na miniatura (pedido de 06/12/2026): os downloads .webm e .mov ficam no
+                painel do recorte (AjustesRecorte), que abre com o resultado. */}
             <video className="hf-alpha-cartao" src={`/api/alpha/${t.id}?formato=webm`} controls loop muted playsInline preload="metadata" />
-            <a className="hf-botao-sec" href={`/api/alpha/${t.id}?formato=webm`} download>Transparent video (.webm)</a>
-            <a className="hf-botao-sec" href={`/api/alpha/${t.id}?formato=mov`} download>ProRes 4444 with alpha (.mov)</a>
           </div>
         ) : t.exr && t.estado === 'pronto' ? (
           <div key={t.id} className="hf-com-exr">
