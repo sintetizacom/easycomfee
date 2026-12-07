@@ -3583,8 +3583,9 @@ span.hf-erro { display: inline-flex; vertical-align: middle; }
 .hf-gj-cartao[data-m='recast'] .hf-gj-escolher .hf-gj-faz { font-size: 14.5px; }
 .hf-gj-cartao[data-m='wan_animate2'] { grid-column: span 6; }
 .hf-gj-cartao[data-m='wan22_replace'], .hf-gj-cartao[data-m='h3_swap'] { grid-column: span 3; }
-/* Troca: 12 x 1 (6 + 6) */
+/* Troca: 12 x 1 (4 + 4 + 4: Higgsfield, Kling Omni e Viggle) */
 .hf-gj-cartao[data-m='higgsfield'], .hf-gj-cartao[data-m='kling_omni'] { grid-column: span 6; }
+.hf-gj-bloco[data-bloco='troca'] .hf-gj-cartao { grid-column: span 4; }
 /* Edicao: 12 x 2 (6 cards de 4 colunas) */
 .hf-gj-bloco[data-bloco='edicao'] .hf-gj-cartao { grid-column: span 4; }
 
@@ -3593,6 +3594,9 @@ span.hf-erro { display: inline-flex; vertical-align: middle; }
   .hf-gj-bloco { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .hf-gj-cartao[data-m='recast'], .hf-gj-cartao[data-m='wan_animate2'] { grid-column: span 6; }
   .hf-gj-cartao[data-m='higgsfield'], .hf-gj-cartao[data-m='kling_omni'], .hf-gj-bloco[data-bloco='edicao'] .hf-gj-cartao { grid-column: span 3; }
+  /* Troca em 6 colunas: 3 + 3 e o Viggle na linha de baixo, inteiro. */
+  .hf-gj-bloco[data-bloco='troca'] .hf-gj-cartao { grid-column: span 3; }
+  .hf-gj-bloco[data-bloco='troca'] .hf-gj-cartao[data-m='viggle'] { grid-column: span 6; }
 }
 /* Janelas estreitas: cada grupo vira uma faixa curta, sem empurrar o formulario para longe. */
 @media (max-width: 720px) {
@@ -3612,7 +3616,9 @@ span.hf-erro { display: inline-flex; vertical-align: middle; }
   .hf-gj-cartao[data-m='recast'], .hf-gj-cartao[data-m='wan_animate2'],
   .hf-gj-cartao[data-m='wan22_replace'], .hf-gj-cartao[data-m='h3_swap'],
   .hf-gj-cartao[data-m='higgsfield'], .hf-gj-cartao[data-m='kling_omni'],
-  .hf-gj-bloco[data-bloco='edicao'] .hf-gj-cartao {
+  .hf-gj-bloco[data-bloco='edicao'] .hf-gj-cartao,
+  .hf-gj-bloco[data-bloco='troca'] .hf-gj-cartao,
+  .hf-gj-bloco[data-bloco='troca'] .hf-gj-cartao[data-m='viggle'] {
     grid-column: auto;
     grid-row: auto;
     scroll-snap-align: start;
