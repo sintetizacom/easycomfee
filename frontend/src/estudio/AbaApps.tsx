@@ -287,7 +287,7 @@ const DICAS_BETA: Record<string, { dicas: [string, string][]; saber: [string, st
       ['Keep the framing:', 'the video comes out exactly 2× larger, with the same crop.'],
     ],
     saber: [
-      ['Up to 2 s for now,', 'about 3 min on a 16 GB card: the output is Full HD and uses a lot of memory.'],
+      ['Up to 5 s,', 'about 5 min on a 16 GB card: the output is Full HD and uses a lot of memory. For longer clips use RelayVSR 2× (up to 15 s).'],
     ],
   },
   hdr: {
@@ -318,7 +318,7 @@ export const APPS: App[] = [
   { id: 'apagar', nome: 'Erase object', frase: 'Paint over something that stays in place (a logo, a sign, a stain) and it is removed from the whole clip, with the gap filled in. Comfy Cloud (Bria), credits.', semTexto: true, beta: true },
   { id: 'foley', nome: 'Add sound (foley)', frase: 'Creates the sound effects of a silent clip: steps, doors, rain. No speech or music. Up to 7 s.', textoObrigatorio: true, dica: 'What makes sound and on what: boots crunching on gravel, a wooden door slams shut, light rain on a car roof', beta: true },
   { id: 'cinemagraph', nome: 'Cinemagraph', frase: 'Brings one thing in a still to life in a seamless loop while the rest stays frozen. Best on scenes without people.', imagem: 'Still image', video: false, textoObrigatorio: true, dica: 'What moves, and only that: only the water in the fountain flows', beta: true },
-  { id: 'ampliar2x', nome: 'Upscale 2×', frase: 'Doubles the resolution by inventing fine detail (not a faithful restoration). Up to 2 s.', semTexto: true, beta: true },
+  { id: 'ampliar2x', nome: 'Upscale 2×', frase: 'Doubles the resolution by inventing fine detail (not a faithful restoration). Up to 5 s.', semTexto: true, beta: true },
   { id: 'hdr', nome: 'SDR → HDR', frase: 'Turns ordinary footage into HDR (HLG, BT.2020, 10-bit) for grading.', semTexto: true, beta: true },
   { id: 'limpar', nome: 'Remove people', frase: 'Erases people and cars that move and rebuilds the background.' },
   { id: 'agua', nome: 'Add water', frase: 'Flood, rain, waves and splashes. Describe the water you want.', texto: 'The ground is flooded with shallow rushing water' },
@@ -988,8 +988,8 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
           {!ehMapa && !app.semTexto && !(app.id === 'maquete' && modoMaquete === 'avancado') && <><textarea aria-label="Prompt" maxLength={MAX_PROMPT} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1}
             placeholder={app.dica ?? 'Optional: describe what you want to see…'} /><Contador texto={texto} limite={MAX_PROMPT} /></>}
           {somApi && <p className="hf-dica">{modeloFoley === 'mirelo' ? 'Mirelo makes sound effects synced to the video (speech is kept). Text is optional.' : modeloFoley === 'sonilo' ? 'Sonilo composes music that fits the video. Text is optional.' : 'Seed Audio voices the video: speech timed to the picture, with ambience and music. Put the words in quotes and describe the voice and sounds outside them, e.g. A calm man, rain outside: "We should go home."'} Comfy Cloud, credits: the cost shows on the button.</p>}
-          {ampliarRelay && <p className="hf-dica">{semRelay ? 'Install “RelayVSR (video upscale)” in Config Models to use it.' : 'RelayVSR enlarges the first 5 s of the video on your GPU, with the original sound. New in EasyComfee: not tested yet.'}</p>}
-          {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '1080p' ? 'Full HD' : '4K') : modeloAmpliar === 'flux_up' ? ({ '1080p': 'Full HD', '2k': '2K', '4k': '4K' }[resAmpliar]) : 'Full HD'}, no 2 s limit.{modeloAmpliar === 'flux_up' ? (modoFlux === 'creative' ? ' Creative invents fine detail (best for generated video).' : ' Faithful only sharpens (faces, products, real footage).') : ''} The cost shows on the button.</p>}
+          {ampliarRelay && <p className="hf-dica">{semRelay ? 'Install “RelayVSR (video upscale)” in Config Models to use it.' : 'RelayVSR enlarges the video on your GPU, with the original sound: 2× up to 15 s, 4× the first 5 s.'}</p>}
+          {ampliarApi && <p className="hf-dica">Hosted upscaler on Comfy Cloud (credits): enlarges to {modeloAmpliar === 'ltx_up' ? (resAmpliar === '1080p' ? 'Full HD' : '4K') : modeloAmpliar === 'flux_up' ? ({ '1080p': 'Full HD', '2k': '2K', '4k': '4K' }[resAmpliar]) : 'Full HD'}, no 5 s limit.{modeloAmpliar === 'flux_up' ? (modoFlux === 'creative' ? ' Creative invents fine detail (best for generated video).' : ' Faithful only sharpens (faces, products, real footage).') : ''} The cost shows on the button.</p>}
           {expandirApi && metodoExp === 'reframe_ltx' && <p className="hf-dica">LTX Reframe keeps the video centered and invents the new edges in 1080p. It does not use the text.</p>}
           {ehMapa && <p className="hf-dica">Up to the first 20 seconds of the video. EXR keeps the real depth values (32-bit, Z channel), one file per frame.</p>}
           {!(app.id === 'maquete' && modoMaquete === 'avancado') && <div className="hf-linha-controles">
@@ -998,8 +998,8 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
               <label>Model
                 <select className="hf-select" value={`${naNuvem ? 'nuvem' : 'local'}:${modeloAmpliar}`} onChange={(e) => escolherAmpliar(e.target.value)}>
                   <optgroup label="Local · your GPU">
-                    <option value="local:ltx2x">LTX Pixel Upscaler 2× (up to 2 s)</option>
-                    <option value="local:relayvsr2">RelayVSR 2× (up to 5 s)</option>
+                    <option value="local:ltx2x">LTX Pixel Upscaler 2× (up to 5 s)</option>
+                    <option value="local:relayvsr2">RelayVSR 2× (up to 15 s)</option>
                     <option value="local:relayvsr4">RelayVSR 4× (up to 5 s)</option>
                   </optgroup>
                   <optgroup label="Comfy Cloud · credits">

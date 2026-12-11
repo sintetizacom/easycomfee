@@ -2660,11 +2660,17 @@ VIDEO_MINIMAX = {
 # NAO faz referencia (o ref2va nao foi destilado). Sem LoRA: 8 passos.
 VIDEO_FASTH3 = {
     "rotulo": "FastH3",
-    "descricao": ("MiniMax H3 destilado: 8 passos, sem LoRA. Não faz o modo de "
-                  "referência — para isso, use o MiniMax H3. Imagens de outra "
+    "descricao": ("MiniMax H3 destilado: 8 passos, sem LoRA. Referências usam o "
+                  "checkpoint FastH3 OmniRef. Imagens de outra "
                   "proporção entram inteiras, com laterais desfocadas, sem "
                   "esticar a pessoa."),
     "unet": "Minimax/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
+    # Referencias -> video: checkpoint proprio (FastH3 OmniRef), lido do template
+    # video_fasth3_ominiref_r2v.json. Difere do i2v em sampler (euler) e sigma (12/3).
+    "unet_ref": "Minimax/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+    "sampler_ref": "euler",
+    "shift_video_ref": 12.0,
+    "max_referencias": 9,
     "clip": "Qwen/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "clip_type": "minimax",
     "vae_video": "Minimax/minimax_h3_video_vae_int8_convrot.safetensors",
@@ -3279,9 +3285,11 @@ MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2e
 # contra o original no rosto (SeedVR2: 33,8 dB, e mudou a abertura da boca);
 # 24->48 fps em 12,3 s, sem fantasma na boca em quadros seguidos.
 METODOS_RTX = {"rtx", "rtx48"}
-# RelayVSR (pacote "relayvsr", motor principal): amplia 2x ou 4x os primeiros segundos do video.
+# RelayVSR (pacote "relayvsr", segundo motor): amplia 2x ou 4x os primeiros segundos do video.
 METODOS_RELAYVSR = {"relayvsr2": 2, "relayvsr4": 4}
-SEGUNDOS_RELAYVSR = 5.0
+# Segundos ampliados por fator. 2x MEDIDO em 10/12/2026: 15 s de 1376x768 -> 2752x1536 em 88 s,
+# pico ~15,4 GB numa placa de 16 GB. 4x nao medido acima dos 5 s do template.
+SEGUNDOS_RELAYVSR = {2: 15.0, 4: 5.0}
 # Ampliadores de video por API (Comfy Cloud, creditos): um no de parceiro entre LoadVideo e SaveVideo.
 # Nos lidos da nuvem em 13/11/2026, ainda nao gerados.
 METODOS_API_VIDEO = {"flashvsr": "WavespeedFlashVSRNode", "topaz": "TopazVideoEnhanceV2",
@@ -3343,9 +3351,14 @@ def usa_motor_flux3(p) -> bool:
             or (p.modelo == "video" and p.modo_video in ("ingredientes", "chaves"))
             or (p.modelo == "musica" and getattr(p, "modelo_musica", "") in ("yue2", "yue2-cover"))
             or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RTX)
+            # RelayVSRConditioning e no do nucleo so a partir do ComfyUI v0.44: o v0.37 nao tem.
+            or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RELAYVSR)
             or (p.modelo == "separar" and getattr(p, "modo_separar", "") == "plenio")
             # MiniMax H3 local: so cabe com a VRAM dinamica do segundo motor (guia de 03/11/2026, no v0.41; hoje v0.46).
-            or (p.modelo == "video" and getattr(p, "modelo_video", "") == "minimax"))
+            or (p.modelo == "video" and getattr(p, "modelo_video", "") == "minimax")
+            # FastH3 OmniRef: o v0.37 nao conhece o checkpoint (erro de tensor 32 x 1024 no audio).
+            or (p.modelo == "video" and getattr(p, "modelo_video", "") == "fasth3"
+                and getattr(p, "modo_video", "") == "referencia"))
 
 
 # LTX 2.5 Creative Lab (Lightricks): IC-LoRAs de video->video, no segundo
@@ -3387,8 +3400,9 @@ VIDEO_TRANSFORMAR = {
         "ampliar2x": {"rotulo": "Ampliar 2x",
                       "lora": "ltx-2.5-22b-ic-lora-pixel-spatial-upscaler-x2-1.0.safetensors",
                       "nota": "Dobra a resolução inventando detalhe; não é restauração fiel.",
-                      # Sai em Full HD: 49 quadros (2 s) ate medir a memoria na placa de 16 GB.
-                      "texto": "", "fator": 2, "max_quadros": 49},
+                      # MEDIDO em 10/12/2026 na placa de 16 GB: 5 s (121 quadros) em 291 s, pico ~15,6 GB.
+                      # 15 s passou de 18 min sem terminar um passo e foi cancelado: o teto fica em 5 s.
+                      "texto": "", "fator": 2, "max_quadros": 121},
         # Relight (LoRA do LTX 2.3, sobre o 2.5 como o Expand frame): cada quadro leva a
         # "bola de luz" no canto (ver relight.py) e o texto diz a luz e a direcao.
         # So cenas externas. Testado em 02/11/2026: noite virou dia, mantendo pessoas e movimento.

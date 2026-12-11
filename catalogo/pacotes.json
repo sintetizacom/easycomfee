@@ -3029,7 +3029,7 @@
    "id": "fasth3",
    "nome": "FastH3 (MiniMax H3 distilled)",
    "tipo": "video",
-   "descricao": "MiniMax H3 distilled to 8 steps by FastVideo: text, image and first/last frame to video with sound, up to 15 s. No reference mode.",
+   "descricao": "MiniMax H3 distilled to 8 steps by FastVideo: text, image and first/last frame to video with sound, up to 15 s. References need the FastH3 OmniRef package.",
    "vram_min_gb": 16,
    "modos": [
     "video FastH3",
@@ -3057,6 +3057,77 @@
      "opcional": false,
      "rotulo": "FastH3 8-step v2 (int8)",
      "tamanho": 22128378696,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Qwen",
+     "repo": "Comfy-Org/MiniMax-H3",
+     "caminho": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3-VL 32B (nvfp4)",
+     "tamanho": 15687142551,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "minimax_h3_video_vae_int8_convrot.safetensors",
+     "pasta": "vae",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3",
+     "caminho": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Video VAE (int8)",
+     "tamanho": 2811065184,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "minimax_h3_audio_vae_fp32.safetensors",
+     "pasta": "vae",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3",
+     "caminho": "vae/minimax_h3_audio_vae_fp32.safetensors",
+     "opcional": false,
+     "rotulo": "Audio VAE",
+     "tamanho": 605254808,
+     "licenca": "other",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "fasth3_ref",
+   "nome": "FastH3 OmniRef (references to video)",
+   "tipo": "video",
+   "descricao": "FastH3 for references: up to 9 people, objects or places, each on its own image, turned into a video with sound in 8 steps.",
+   "vram_min_gb": 16,
+   "modos": [
+    "FastH3 references -> video"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 24,
+    "ram_min": 64,
+    "medido": "Not measured yet: same size as FastH3, so expected to fit like it."
+   },
+   "licenca": {
+    "nome": "other",
+    "url": "https://huggingface.co/FastVideo/FastH3-Omni-Comfy"
+   },
+   "arquivos": [
+    {
+     "arquivo": "fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Minimax",
+     "repo": "FastVideo/FastH3-Omni-Comfy",
+     "caminho": "diffusion_models/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "FastH3 OmniRef 8-step (int8)",
+     "tamanho": 22213723064,
      "licenca": "other",
      "requer_aceite": false
     },

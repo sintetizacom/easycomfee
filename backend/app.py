@@ -38,6 +38,7 @@ import alpha
 import andamento
 import motores
 import chaves
+import olhares
 import comfy
 import deteccao
 import enquadrar
@@ -321,6 +322,9 @@ class PedidoGeracao(Pedido):
     epocas_voz: int = Field(300, ge=20, le=1000)
     separar_treino_voz: bool = False
     transcricao_voz: str = ""
+    # Edit > Direct each face: "detectar" acha as pessoas; "aplicar" usa os ajustes (JSON) de cada uma.
+    olhar_etapa: str = Field("detectar", pattern="^(detectar|aplicar)$")
+    olhar_ajustes: str = Field("{}", max_length=20000)
     instrucao_voz: str = ""
     falante_voz: str = Field("Ryan", max_length=20)  # so na nuvem (Qwen3-TTS)
     # Gemini TTS: o nome completo da voz (voz.VOZES_GEMINI); fora da lista vira a padrao do idioma.
@@ -880,6 +884,14 @@ async def _montar(tarefa: Tarefa):
         tarefa.largura = tarefa.altura = 0
         return voz.grafo_transcricao(p.referencia_voz, p.idioma_referencia_voz)
 
+    if p.modelo == "olhares":
+        if comfy.na_nuvem():
+            raise ValueError("Direct each face runs on your GPU: switch the engine to Local.")
+        if not p.referencias:
+            raise ValueError("envie uma imagem")
+        tarefa.prompt_final = ""
+        return olhares.grafo(p.referencias[0], p.olhar_etapa, p.olhar_ajustes, prefixo=prefixo)
+
     if p.modelo == "avatar":
         tarefa.prompt_final = p.prompt
         if p.modelo_avatar in avatar.API:
@@ -1225,8 +1237,17 @@ async def _montar(tarefa: Tarefa):
         larg, alt = presets.tamanho_de_video(p.resolucao_video, p.proporcao_video,
                                              cfg["alinhamento"])
         refs = p.referencias or []
-        if p.modo_video not in ("texto", "imagem", "primeiro_ultimo"):
-            raise ValueError("o FastH3 não faz esse modo; para referências use o MiniMax H3")
+        if p.modo_video not in ("texto", "imagem", "primeiro_ultimo", "referencia"):
+            raise ValueError("o FastH3 não faz esse modo")
+        if p.modo_video == "referencia":
+            if not refs:
+                raise ValueError("envie ao menos uma imagem de referência")
+            tarefa.largura, tarefa.altura = larg, alt
+            tarefa.prompt_final = p.prompt
+            return workflows.gerar_video_fasth3_ref(
+                p.prompt, seed, larg, alt,
+                max(cfg["duracao_min"], min(cfg["duracao_max"], p.duracao_video)),
+                refs, com_audio=p.com_audio, prefixo=prefixo)
         if p.modo_video in ("imagem", "primeiro_ultimo") and not refs:
             raise ValueError("envie a imagem do primeiro quadro")
         if p.modo_video == "primeiro_ultimo" and len(refs) < 2:
@@ -1655,9 +1676,10 @@ async def _montar(tarefa: Tarefa):
                 f"relayvsr_{uuid.uuid4().hex[:12]}{pathlib.Path(caminho).suffix}", origem)
             fator = presets.METODOS_RELAYVSR[p.metodo_video]
             tarefa.largura, tarefa.altura = (d["largura"] or 0) * fator, (d["altura"] or 0) * fator
-            if (d["duracao"] or 0) > presets.SEGUNDOS_RELAYVSR:
-                tarefa.aviso = f"RelayVSR enlarges the first {presets.SEGUNDOS_RELAYVSR:.0f} s of the video."
-            return workflows.relayvsr_video(entrada, fator, seed, presets.SEGUNDOS_RELAYVSR,
+            segundos = presets.SEGUNDOS_RELAYVSR[fator]
+            if (d["duracao"] or 0) > segundos:
+                tarefa.aviso = f"RelayVSR {fator}x enlarges the first {segundos:.0f} s of the video."
+            return workflows.relayvsr_video(entrada, fator, seed, segundos,
                                             prefixo="editor/video_relayvsr")
 
         if p.metodo_video in presets.METODOS_RTX:
@@ -2699,6 +2721,14 @@ async def esperar_fim(tarefa: Tarefa, timeout: float = 3600,
                 tarefa.variacoes_concluidas = 1
                 await anunciar(tarefa)
                 return
+            if tarefa.pedido.modelo == "olhares" and tarefa.pedido.olhar_etapa == "detectar":
+                # So as pessoas achadas (miniaturas e a key); a foto nao muda nem vai para a galeria.
+                tarefa.resultado_texto = json.dumps(olhares.regioes(h["outputs"]))
+                tarefa.duracao = time.time() - (tarefa.iniciada_em or inicio)
+                tarefa.estado, tarefa.progresso = "pronto", 1.0
+                tarefa.variacoes_concluidas = 1
+                await anunciar(tarefa)
+                return
             if tarefa.pedido.modelo == "transcricao_voz":
                 tarefa.resultado_texto = voz.texto_transcrito(h["outputs"])
                 tarefa.duracao = time.time() - (tarefa.iniciada_em or inicio)
@@ -3303,7 +3333,7 @@ def _modelos_conhecidos() -> set[str]:
             | {"ideogram", "controle", "ampliar", "angulo", "reluz",
                "personagem", "rosto", "recorte", "orbita3d", "video",
                "limpar_video", "transformar_video", "quadros_maquete", "voz", "modelo3d",
-               "profundidade_video", "mapa_imagem",
+               "profundidade_video", "mapa_imagem", "olhares",
                "transcricao_voz", "musica", "genjutsu",
                "avatar", "separar", "trocar_voz", "treinar_voz"})
 
@@ -4407,7 +4437,7 @@ async def gerar(pedido: PedidoGeracao):
     precisa_imagem = (pedido.modelo in presets.EDICAO
                       or pedido.modelo in ("controle", "ampliar", "angulo",
                                           "reluz", "personagem", "rosto",
-                                          "recorte", "limpar_video", "transformar_video", "mapa_imagem"))
+                                          "recorte", "limpar_video", "transformar_video", "mapa_imagem", "olhares"))
     if precisa_imagem and not pedido.referencias:
         raise HTTPException(400, "envie ao menos uma imagem de referência")
     # Ângulo e reiluminação montam a instrução sozinhos; o texto é opcional.
@@ -4420,7 +4450,7 @@ async def gerar(pedido: PedidoGeracao):
     sem_prompt = ("ampliar", "angulo", "reluz", "personagem", "rosto", "luzref",
                   "recorte", "limpar_video", "transformar_video", "quadros_maquete",
                   "profundidade_video", "anygles", "cabeca", "folha", "orbita3d", "avatar",
-                  "separar", "trocar_voz", "treinar_voz", "modelo3d", "mapa_imagem")
+                  "separar", "trocar_voz", "treinar_voz", "modelo3d", "mapa_imagem", "olhares")
     # O video de TEXTO exige prompt. Os outros dois aceitam so as imagens,
     # porque o gerador automatico escreve a descricao a partir delas.
     if (pedido.modelo == "video" and pedido.modo_video != "texto"
@@ -4617,6 +4647,39 @@ async def transcrever_voz(pedido: PedidoTranscricao):
     except ValueError:  # nome de arquivo recusado por _referencia_segura
         raise HTTPException(400, "Invalid voice sample name.")
     return await gerar(interno)
+
+
+class PedidoOlhares(Pedido):
+    referencia: str
+
+
+@app.get("/api/olhares")
+async def olhares_disponivel():
+    """Se esta maquina tem os nos do Direct each face (a tela avisa quando nao tem)."""
+    return await olhares.disponivel()
+
+
+@app.post("/api/olhares/detectar")
+async def olhares_detectar(pedido: PedidoOlhares):
+    """Acha as pessoas da foto; a tela consulta /api/olhares/{id} ate sair o resultado."""
+    caps = await olhares.disponivel()
+    if not caps["disponivel"]:
+        raise HTTPException(503, caps["motivo"])
+    try:
+        interno = PedidoGeracao(modelo="olhares", prompt="Find the people", proporcao="1:1",
+                                referencias=[pedido.referencia], olhar_etapa="detectar", teste=True,
+                                rotulo_teste="Direct each face: find people")
+    except ValueError:
+        raise HTTPException(400, "Invalid image name.")
+    return await gerar(interno)
+
+
+@app.get("/api/olhares/{tarefa_id}")
+async def olhares_consultar(tarefa_id: str):
+    tarefa = TAREFAS.get(tarefa_id)
+    if not tarefa or tarefa.pedido.modelo != "olhares":
+        raise HTTPException(404, "Not found.")
+    return tarefa.como_dict()
 
 
 @app.get("/api/voz/transcricao/{tarefa_id}")
@@ -4992,6 +5055,26 @@ async def previa_rosto(pedido: PedidoGeracao):
     for im in comfy.imagens_salvas(saidas):
         return {"nome": im["nome"], "subpasta": im["subpasta"]}
     raise HTTPException(502, "nenhum rosto encontrado na imagem")
+
+
+@app.post("/api/olhares/previa")
+async def previa_olhares(pedido: PedidoGeracao):
+    """Direct each face ao vivo: aplica os ajustes na hora, fora da fila, como a previa do rosto.
+    O ComfyUI guarda a deteccao (mesma foto, mesmas entradas): so os rostos sao refeitos."""
+    if comfy.na_nuvem():
+        raise HTTPException(400, "Direct each face runs on your GPU: switch the engine to Local.")
+    if not pedido.referencias:
+        raise HTTPException(400, "envie uma imagem")
+    try:
+        grafo = olhares.grafo(pedido.referencias[0], "aplicar", pedido.olhar_ajustes, prefixo="previa/olhares", manter=True)
+        saidas = await comfy.executar(grafo, timeout=300, intervalo=0.1)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"the live preview failed. Detail: {str(e)[:300]}")
+    for im in comfy.imagens_salvas(saidas):
+        return {"nome": im["nome"], "subpasta": im["subpasta"]}
+    raise HTTPException(502, "the preview returned no image")
 
 
 @app.post("/api/controle/previa")

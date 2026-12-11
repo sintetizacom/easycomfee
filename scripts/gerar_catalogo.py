@@ -102,6 +102,8 @@ REQ = {
     "kandinsky5i": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": "Estimated from the files (not run here)."},
     # Medido em 22/09/2026 antes de ser removido: 121 s para 5 s em 1280x704,
     # pico ~15,2 GB; 15 s coube no limite (~15,1 GB).
+    "fasth3_ref": {"vram_min": 16, "vram_rec": 24, "ram_min": 64,
+                   "medido": "Not measured yet: same size as FastH3, so expected to fit like it."},
     "fasth3": {"vram_min": 16, "vram_rec": 24, "ram_min": 64, "medido": M16 + " 5 s in about 2 min; 15 s fits at the limit.",
                "nota_limitado": "Fits on 16 GB at the limit: close other programs."},
     "mage": {"vram_min": 8, "vram_rec": 12, "ram_min": 16, "medido": M16},
@@ -538,9 +540,19 @@ pacote("musica", "Music models", "audio", "Songs with lyrics (YuE2, ACE-Step 1.5
 
 FH = "FastVideo/FastVideo-FastH3-Comfy"
 pacote("fasth3", "FastH3 (MiniMax H3 distilled)", "video",
-       "MiniMax H3 distilled to 8 steps by FastVideo: text, image and first/last frame to video with sound, up to 15 s. No reference mode.",
+       "MiniMax H3 distilled to 8 steps by FastVideo: text, image and first/last frame to video with sound, up to 15 s. References need the FastH3 OmniRef package.",
        16, ["video FastH3", "first/last frame"], [
     ("diffusion_models", "Minimax/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors", FH, "diffusion_models/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors", False, "FastH3 8-step v2 (int8)"),
+    ("text_encoders", "Qwen/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", MH, "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", False, "Qwen3-VL 32B (nvfp4)"),
+    ("vae", "Minimax/minimax_h3_video_vae_int8_convrot.safetensors", MH, "vae/minimax_h3_video_vae_int8_convrot.safetensors", False, "Video VAE (int8)"),
+    ("vae", "Minimax/minimax_h3_audio_vae_fp32.safetensors", MH, "vae/minimax_h3_audio_vae_fp32.safetensors", False, "Audio VAE"),
+])
+
+FHR = "FastVideo/FastH3-Omni-Comfy"
+pacote("fasth3_ref", "FastH3 OmniRef (references to video)", "video",
+       "FastH3 for references: up to 9 people, objects or places, each on its own image, turned into a video with sound in 8 steps.",
+       16, ["FastH3 references -> video"], [
+    ("diffusion_models", "Minimax/fasth3_omniref_8step_pruned_int8_convrot.safetensors", FHR, "diffusion_models/fasth3_omniref_8step_pruned_int8_convrot.safetensors", False, "FastH3 OmniRef 8-step (int8)"),
     ("text_encoders", "Qwen/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", MH, "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", False, "Qwen3-VL 32B (nvfp4)"),
     ("vae", "Minimax/minimax_h3_video_vae_int8_convrot.safetensors", MH, "vae/minimax_h3_video_vae_int8_convrot.safetensors", False, "Video VAE (int8)"),
     ("vae", "Minimax/minimax_h3_audio_vae_fp32.safetensors", MH, "vae/minimax_h3_audio_vae_fp32.safetensors", False, "Audio VAE"),

@@ -4606,8 +4606,7 @@ def gerar_video_fasth3(prompt, seed, largura=1344, altura=768, duracao=5,
 
     Sem LoRA: os 8 passos sao da destilacao. Por isso nao ha chave turbo.
 
-    NAO faz o modo de referencia — o ref2va nao foi destilado. Quem precisa de
-    referencia usa o MiniMax base.
+    Referencias -> video: ver `gerar_video_fasth3_ref` (outro checkpoint).
     """
     p = VIDEO_FASTH3
     fps = p["fps"]
@@ -4702,6 +4701,70 @@ def gerar_video_fasth3(prompt, seed, largura=1344, altura=768, duracao=5,
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
                              "format": "auto", "codec": "auto"}}
+    return g
+
+
+def gerar_video_fasth3_ref(prompt, seed, largura, altura, duracao, referencias,
+                           com_audio=True, prefixo="video"):
+    """FastH3 OmniRef, local: referencias -> video em 8 passos.
+
+    TRADUZIDO de video_fasth3_ominiref_r2v.json: o mesmo encadeamento do FastH3
+    (SigmaShift -> backend de atencao -> atencao esparsa) sobre o checkpoint
+    OmniRef, com o condicionamento MiniMaxH3ReferenceToVideo do MiniMax ref2va.
+    O template usa euler e sigma 12/3 (o i2v usa res_multistep e 10/3)."""
+    import re
+    p = VIDEO_FASTH3
+    refs = list(referencias)[:p["max_referencias"]]
+    if not refs:
+        raise ValueError("envie ao menos uma imagem de referência")
+    texto = re.sub(r"@ima?ge?m?(\d+)", lambda m: f"<Picture {m.group(1)}>", prompt, flags=re.I)
+    if "<Picture" not in texto:
+        citadas = " and ".join(f"<Picture {i}>" for i in range(1, len(refs) + 1))
+        texto = f"Use {citadas} as reference{'s' if len(refs) > 1 else ''}. {texto}"
+    g = {
+        "unet": {"class_type": "UNETLoader",
+                 "inputs": {"unet_name": win(p["unet_ref"]), "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": p["clip_type"], "device": "default"}},
+        "vae_v": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae_video"])}},
+        "vae_a": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae_audio"])}},
+        "desloca": {"class_type": "MiniMaxH3SigmaShift",
+                    "inputs": {"model": ["unet", 0], "shift_video": p["shift_video_ref"],
+                               "shift_audio": p["shift_audio"]}},
+        "backend": {"class_type": "ModelAttentionBackend",
+                    "inputs": {"model": ["desloca", 0], "attention": p["backend_atencao"]}},
+        "esparsa": {"class_type": "BlockSparseAttention",
+                    "inputs": {"model": ["backend", 0], "selection": p["atencao_selecao"],
+                               "selection.keep_percent": p["atencao_percentual"],
+                               "start_percent": p["atencao_inicio"], "end_percent": p["atencao_fim"],
+                               "dense_blocks": "", "min_tokens": p["atencao_min_tokens"],
+                               "extra_tokens": p["atencao_extra_tokens"],
+                               "sink_conditioning": p["atencao_sink"], "verbose": False}},
+    }
+    modelo = ["esparsa", 0]
+    entradas = {"clip": ["clip", 0], "vae": ["vae_v", 0], "audio_vae": ["vae_a", 0], "prompt": texto,
+                "width": int(largura), "height": int(altura),
+                "length": quadros_minimax(duracao, p["fps"]), "ref_image_size": "match"}
+    for i, r in enumerate(refs):
+        g[f"ref{i}"] = {"class_type": "LoadImage", "inputs": {"image": r}}
+        entradas[f"ref_images.ref_image_{i}"] = [f"ref{i}", 0]
+    g["prep"] = {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": entradas}
+    g["guia"] = {"class_type": "BasicGuider", "inputs": {"model": modelo, "conditioning": ["prep", 0]}}
+    g["sigmas"] = {"class_type": "BasicScheduler",
+                   "inputs": {"model": modelo, "scheduler": p["scheduler"], "steps": p["passos"], "denoise": 1.0}}
+    g["amostrador"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": p["sampler_ref"]}}
+    g["ruido"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
+    g["passo"] = {"class_type": "SamplerCustomAdvanced",
+                  "inputs": {"noise": ["ruido", 0], "guider": ["guia", 0], "sampler": ["amostrador", 0],
+                             "sigmas": ["sigmas", 0], "latent_image": ["prep", 1]}}
+    g["decodifica"] = {"class_type": "VAEDecode", "inputs": {"samples": ["passo", 0], "vae": ["vae_v", 0]}}
+    video = {"images": ["decodifica", 0], "fps": p["fps"]}
+    if com_audio:
+        g["som"] = {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["passo", 0], "vae": ["vae_a", 0]}}
+        video["audio"] = ["som", 0]
+    g["monta"] = {"class_type": "CreateVideo", "inputs": video}
+    g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
+                                                        "format": "auto", "codec": "auto"}}
     return g
 
 

@@ -326,7 +326,7 @@ export function Midia({ nome, subpasta, aoClicar }: { nome: string; subpasta: st
     ...(video ? [
       { rotulo: 'Send to Genjutsu', acao: () => mandarVideo('#genjutsu', arq) },
       { rotulo: 'Send to VFX Studio', acao: () => mandarVideo('#apps', arq) },
-      { rotulo: 'Upscale', acao: () => { location.hash = '#ltx/ampliar' } },
+      { rotulo: 'Upscale', acao: () => mandarVideo('#apps/ampliar2x', arq) },
       { rotulo: 'Depth map', acao: () => { location.hash = '#apps/mapa_profundidade' } },
     ] : []),
     { rotulo: 'Reuse prompt', acao: async () => { const p = await prompt(); if (p) reusarPrompt(p); else avisar('No prompt saved') } },
@@ -380,7 +380,7 @@ export function Midia({ nome, subpasta, aoClicar }: { nome: string; subpasta: st
         <div className="hf-acoes-base">
           {imagem && <button type="button" className="hf-pilula" onClick={usar} title="Use as a reference in the box above (or drag the image there)">↑ Use</button>}
           {imagem && <button type="button" className="hf-pilula hf-pilula-forte" onClick={() => irComImagem('#video/imagem', arq)} title="Make a video from this image">▶ Animate</button>}
-          {video && <button type="button" className="hf-pilula hf-pilula-forte" onClick={() => { location.hash = '#ltx/ampliar' }} title="Make it sharper and bigger">⤴ Upscale</button>}
+          {video && <button type="button" className="hf-pilula hf-pilula-forte" onClick={() => mandarVideo('#apps/ampliar2x', arq)} title="Make it sharper and bigger">⤴ Upscale</button>}
         </div>
       )}
       {aviso && <span className="hf-aviso-midia">{aviso}</span>}

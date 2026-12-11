@@ -28,7 +28,7 @@ const MODOS: { id: Modo; rotulo: string }[] = [
 // object_info da nuvem em 27/10/2026: LTX 2.3, os Wan, HunyuanVideo 1.5 e Kandinsky 5 sim; LTX-Video 2B e FastH3 nao).
 const LEVES: Record<string, { rotulo: string; modos: Modo[]; resolucoes: string[]; max: number; nuvem: boolean }> = {
   ltx23: { rotulo: 'LTX 2.3', modos: ['imagem', 'primeiro_ultimo'], resolucoes: ['480p', '720p'], max: 30, nuvem: true },
-  fasth3: { rotulo: 'FastH3 (MiniMax H3 distilled)', modos: ['texto', 'imagem', 'primeiro_ultimo'], resolucoes: ['480p', '720p'], max: 15, nuvem: false },
+  fasth3: { rotulo: 'FastH3 (MiniMax H3 distilled)', modos: ['texto', 'imagem', 'primeiro_ultimo', 'referencia'], resolucoes: ['480p', '768p'], max: 15, nuvem: false },
   wan22_14b: { rotulo: 'Wan 2.2 14B', modos: ['texto', 'imagem', 'primeiro_ultimo'], resolucoes: ['480p', '720p'], max: 5, nuvem: true },
   hunyuan15: { rotulo: 'HunyuanVideo 1.5', modos: ['texto', 'imagem'], resolucoes: ['480p', '720p'], max: 5, nuvem: true },
   kandinsky5: { rotulo: 'Kandinsky 5 Lite', modos: ['texto'], resolucoes: ['480p'], max: 5, nuvem: true },
@@ -120,7 +120,7 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
     : motor === 'ltx' ? MODOS.filter((m) => !naNuvem || m.id !== 'referencia')
       // MiniMax H3 aberto: referencias so na placa (ref2va, ate 9 imagens).
       : MODOS.filter((m) => m.id !== 'chaves' && (m.id !== 'referencia' || (motor === 'minimax' && !naNuvem)))
-  const maxRefs = gApi ? (gApi.max_referencias ?? 1) : motor === 'minimax' ? 9 : 4
+  const maxRefs = gApi ? (gApi.max_referencias ?? 1) : motor === 'minimax' || motor === 'fasth3' ? 9 : 4
   const modoOk = modos.some((m) => m.id === modo) ? modo : modos[0]?.id ?? 'texto'
   // Some sozinho quando a pessoa troca o modo (ou o modelo passa a ter o modo).
   const rotuloModo = (id: string) => MODOS.find((m) => m.id === id)?.rotulo

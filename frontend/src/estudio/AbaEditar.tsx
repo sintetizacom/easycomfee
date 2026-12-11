@@ -4,6 +4,7 @@ import { MotorCtx, AvisoInstalar, useFaltaInstalar, trocarMotor } from './motor'
 import { api, urlImagem, type Referencia } from '../api'
 import { Contador, pegarParaEditar, referenciaDe, arquivos, BotaoGerar, CartaoTarefa, Chips, Midia, SlotImagem, mensagem, useCusto, useTarefas, MAX_PROMPT, TituloPagina } from './comum'
 import { ThenNow, abrirVisualizador } from './Visualizador'
+import PainelOlhares, { OLHAR_VAZIO, olharAjustado, type AjustesOlhar } from './PainelOlhares'
 
 // Edit Studio: as ferramentas de edicao herdadas do Editor de Imagens. Cada cartao e
 // um modo que o backend ja monta (app.py montar(): reluz, luzref, angulo, anygles,
@@ -38,6 +39,9 @@ const FERRAMENTAS: Ferramenta[] = [
   { id: 'rosto', grupo: 'People', nome: 'Adjust the face', frase: 'Change the gaze, the smile and the head tilt. Nothing else moves.',
     imagens: [{ rotulo: 'Portrait' }],
     dica: 'Small moves look natural. The first run downloads the face models (a few hundred MB).' },
+  { id: 'olhares', grupo: 'People', nome: 'Direct each face', frase: 'Every person in the photo gets their own gaze, head turn and emotion.',
+    imagens: [{ rotulo: 'Photo' }],
+    dica: 'The app finds each person (Florence-2) and moves only their face (LivePortrait), blended back into the photo. Works best with faces turned toward the camera.' },
   { id: 'folha', grupo: 'People', nome: 'Character sheet', frase: 'One photo becomes four views: face, front, side and back.',
     imagens: [{ rotulo: 'Full-body photo' }], texto: 'opcional', pacote: 'Krea 2',
     dica: 'A clear full-body photo from the front. Whatever is hidden in it, the model invents in the other views.' },
@@ -206,6 +210,10 @@ export default function AbaEditar() {
   const [prioridade, setPrioridade] = useState('rapido')
   const [tipoControle, setTipoControle] = useState('contorno')
   const [tipoMapa, setTipoMapa] = useState('depth')
+  // Direct each face: os ajustes de cada pessoa achada (PainelOlhares).
+  const [olhar, setOlhar] = useState<AjustesOlhar>(OLHAR_VAZIO)
+  const [previaOlhar, setPreviaOlhar] = useState<{ url: string; chave: string } | null>(null)
+  const [calculandoOlhar, setCalculandoOlhar] = useState(false)
   const [rosto, setRosto] = useState<Record<string, number>>({})
   // Previa ao vivo do rosto: sai fora da fila (~1 s). O Apply so grava o resultado.
   const [previaRosto, setPreviaRosto] = useState<{ url: string; foto: string } | null>(null)
@@ -229,7 +237,7 @@ export default function AbaEditar() {
     return () => window.removeEventListener('easycomfee:editar', pegar)
   }, [])
   const abrir = (f: Ferramenta) => {
-    setFerramenta(f); setErro(null); setPrevia(null); setUltimoId(null); setVerResultado(null); setZoom(100); setPreviaRosto(null)
+    setFerramenta(f); setErro(null); setPrevia(null); setUltimoId(null); setVerResultado(null); setZoom(100); setPreviaRosto(null); setPreviaOlhar(null)
     setImgs(esperando && f.imagens.length ? [esperando] : [])
   }
   const f = ferramenta
@@ -276,6 +284,7 @@ export default function AbaEditar() {
     ...(f.id === 'personagem' ? { prioridade } : {}),
     ...(f.id === 'controle' ? { tipo_controle: tipoControle } : {}),
     ...(f.id === 'mapa_imagem' ? { mapa_imagem: tipoMapa } : {}),
+    ...(f.id === 'olhares' ? { olhar_etapa: 'aplicar', olhar_ajustes: JSON.stringify(olhar) } : {}),
     ...(f.id === 'rosto' ? { rosto } : {}),
     ...(f.id === 'area' ? { mascara_alvo: alvoArea, mascara_expandir: bordaArea, mascara_suavizar: Math.max(6, bordaArea) } : {}),
     ...(f.id === 'ampliar' ? { metodo_ampliar: metodoAmpliar, escala_ampliar: escalaOk, otimizacao, ...acabamento,
@@ -371,6 +380,30 @@ export default function AbaEditar() {
     return () => clearTimeout(t)
   }, [f?.id, chaveRosto, soLocal, naoInstalado])  // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Direct each face ao vivo: o mesmo esquema do rosto (uma previa por vez, sempre com os valores mais novos).
+  const olharMexido = olharAjustado(olhar)
+  const chaveOlhar = `${nomes[0]}|${JSON.stringify(olhar)}`
+  const ultimoOlhar = useRef({ chave: chaveOlhar, foto: nomes[0], ajustes: olhar })
+  ultimoOlhar.current = { chave: chaveOlhar, foto: nomes[0], ajustes: olhar }
+  const rodandoOlhar = useRef(false)
+  const previsualizarOlhar = async () => {
+    if (rodandoOlhar.current) return
+    rodandoOlhar.current = true; setCalculandoOlhar(true); setErro(null)
+    try {
+      for (;;) {
+        const { chave, foto, ajustes } = ultimoOlhar.current
+        const r = await api.previaOlhares(foto, JSON.stringify(ajustes))
+        setPreviaOlhar({ url: urlImagem({ nome: r.nome, subpasta: r.subpasta }), chave })
+        if (ultimoOlhar.current.chave === chave) break
+      }
+    } catch (e) { setErro(mensagem(e)) } finally { rodandoOlhar.current = false; setCalculandoOlhar(false) }
+  }
+  useEffect(() => {
+    if (f?.id !== 'olhares' || !nomes[0] || !olharMexido || soLocal) return
+    const t = setTimeout(previsualizarOlhar, 200)
+    return () => clearTimeout(t)
+  }, [f?.id, chaveOlhar, soLocal])  // eslint-disable-line react-hooks/exhaustive-deps
+
   const ids = new Set(FERRAMENTAS.map((x) => x.id))
   // O Orbit tambem gera por Flux 3 e por APIs (outro "modelo" na tarefa): reconhece pela frase dele.
   const doOrbit = (p: string) => p.startsWith('Show the same person from')
@@ -438,6 +471,22 @@ export default function AbaEditar() {
                   <img src={urlImagem(depois)} alt="Result" onClick={() => abrirVisualizador(depois)} title="Open full screen" />
                 </div>
               )}
+            </div>
+          ) : f?.id === 'olhares' ? (
+            <div className="hf-orbita-par">
+              <div className="hf-orbita-caixa">
+                <span className="hf-orbita-caixa-nome">Original</span>
+                {imgs[0] ? <img src={imgs[0].url} alt="Your photo" />
+                  : <span className="hf-orbita-vazio">Add a photo in the box on the right</span>}
+              </div>
+              <div className="hf-orbita-caixa">
+                <span className="hf-orbita-caixa-nome">{verResultado ? 'Saved edit' : 'Live preview'}</span>
+                {verResultado ? <img src={urlImagem(verResultado)} alt="Saved edit" onClick={() => abrirVisualizador(verResultado)} title="Open full screen" />
+                  : olharMexido && previaOlhar && previaOlhar.chave.startsWith(`${nomes[0]}|`) ? <img src={previaOlhar.url} alt="The faces with your adjustments" />
+                  : imgs[0] ? <img src={imgs[0].url} alt="Your photo, no adjustments yet" />
+                  : <span className="hf-orbita-vazio">Move a slider and the faces change here</span>}
+                {calculandoOlhar && <span className="hf-orbita-selo">Updating…</span>}
+              </div>
             </div>
           ) : f?.id === 'rosto' ? (
             <div className="hf-orbita-par">
@@ -677,6 +726,7 @@ export default function AbaEditar() {
                 valor={bordaArea} aoMudar={setBordaArea} />
             </div>
           )}
+          {f.id === 'olhares' && <PainelOlhares foto={nomes[0] ?? null} valor={olhar} aoMudar={(v) => { setVerResultado(null); setOlhar(v) }} />}
           {f.id === 'mapa_imagem' && (
             <div className="hf-linha-controles"><Chips rotulo="Map" opcoes={[{ id: 'depth', rotulo: 'Depth' }, { id: 'normals', rotulo: 'Normals' }, { id: 'albedo', rotulo: 'Albedo' }]} valor={tipoMapa} aoMudar={setTipoMapa} /></div>
           )}
@@ -689,7 +739,7 @@ export default function AbaEditar() {
           {f.texto && (f.id !== 'ampliar' || metodoAmpliar === 'magnific') && <div className="hf-campo hf-edt-texto"><span>{luzApi ? 'Light' : f.id === 'area' ? 'New look' : f.texto === 'obrigatorio' ? 'Prompt' : 'Optional'}</span><textarea aria-label="Prompt" maxLength={MAX_PROMPT} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1}
             placeholder={luzApi ? 'Describe the light, e.g. "warm sunset light from the left, soft shadows"' : f.id === 'area' ? 'What it should become, e.g. "a red leather jacket"' : f.texto === 'obrigatorio' ? 'Describe what to draw on this structure…' : 'An extra touch, e.g. "keep the background dark"'} /><Contador texto={texto} limite={MAX_PROMPT} /></div>}
             {f.id === 'rosto' && <span className="hf-dica">The preview updates as you move the sliders. Apply saves the result to your gallery.</span>}
-            <BotaoGerar rotulo="✦ Apply" est={custo} desligado={faltaImagem || faltaTexto || naoInstalado || soLocal || (f.id === 'rosto' && !rostoAjustado)} aoClicar={gerar} />
+            <BotaoGerar rotulo="✦ Apply" est={custo} desligado={faltaImagem || faltaTexto || naoInstalado || soLocal || (f.id === 'rosto' && !rostoAjustado) || (f.id === 'olhares' && !olharAjustado(olhar))} aoClicar={gerar} />
             {naoInstalado && <span className="hf-dica">Needs {pacoteAtual}.</span>}
             {soLocal && <span className="hf-dica">This tool runs on your GPU.{' '}
               {/* A aba Edit nao tem menu de modelo: o botao troca o motor aqui mesmo. */}

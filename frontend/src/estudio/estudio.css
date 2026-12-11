@@ -491,6 +491,9 @@
 
 /* Viewer: every generated file, full size, with details and actions */
 .hf-midia-caixa { position: relative; }
+/* Menu aberto: a miniatura (e quem a embrulha) fica por cima das vizinhas de baixo. */
+.hf-midia-caixa[data-menu='true'] { z-index: 40; }
+:has(> .hf-midia-caixa[data-menu='true']) { z-index: 40; }
 .hf-midia-caixa img.hf-midia { cursor: zoom-in; }
 .hf-expandir { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 8px; border: 0;
   background: rgba(0, 0, 0, 0.6); color: #F4F0E8; font-size: 15px; cursor: pointer; opacity: 0; transition: opacity 0.15s; }

@@ -565,6 +565,14 @@ export const api = {
     }),
 
   /** Ajuste fino de rosto, fora da fila: são ~1s, dá para ver arrastando. */
+  /** Direct each face ao vivo: os ajustes de cada pessoa (JSON), fora da fila. */
+  previaOlhares: (referencia: string, ajustes: string) =>
+    pedir<{ nome: string; subpasta: string }>('/api/olhares/previa', {
+      method: 'POST',
+      body: JSON.stringify({ modelo: 'olhares', prompt: '', proporcao: '1:1', referencias: [referencia],
+        olhar_etapa: 'aplicar', olhar_ajustes: ajustes }),
+    }),
+
   previaRosto: (referencia: string, rosto: Record<string, number>) =>
     pedir<{ nome: string; subpasta: string }>('/api/rosto/previa', {
       method: 'POST',
