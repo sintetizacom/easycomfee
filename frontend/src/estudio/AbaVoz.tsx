@@ -313,7 +313,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
 
           <section className="hf-vz-coluna hf-vz-texto">
             <span className="hf-grupo-rotulo">{limpar ? 'How it works' : 'What to say'}</span>
-            {limpar ? <p className="hf-dica">Add a recording on the left. ElevenLabs removes the background noise and keeps only the voice. There is no text to write.</p> : <>
+            {limpar ? <p className="hf-dica">Add a recording in the Voice panel. ElevenLabs removes the background noise and keeps only the voice. There is no text to write.</p> : <>
             <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={7} maxLength={maxTexto}
               placeholder="The text to speak…" aria-label="The text to speak" /><Contador texto={texto} limite={maxTexto} />
             <span className="hf-dica">
@@ -328,7 +328,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
           <aside className="hf-vz-coluna hf-vzn-dir" aria-label="Settings">
             <span className="hf-grupo-rotulo">Settings</span>
           {!limpar && <><label className="hf-campo"><span>Model</span><select className="hf-select" value={naNuvem ? `nuvem:${modeloNuvem}` : 'local:omnivoice'} onChange={(e) => escolher(e.target.value)} aria-label="Model">
-            <GruposAbertos itens={[{ id: 'omnivoice', rotulo: 'OmniVoice', soLocal: true, naoInstalado: !naNuvem && !!caps && !caps.disponivel, falta: 'nodes missing' },
+            <GruposAbertos itens={[{ id: 'omnivoice', rotulo: 'OmniVoice', soLocal: true, naoInstalado: !naNuvem && !!caps && !caps.disponivel, falta: 'not installed' },
               { id: 'qwen3tts', rotulo: 'Qwen3-TTS', soNuvem: true },
               { id: 'elevenlabs', rotulo: 'ElevenLabs v3 (API)', soNuvem: true },
               { id: 'breeze', rotulo: 'Breeze TTS 2 (API)', soNuvem: true },

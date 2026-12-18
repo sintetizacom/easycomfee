@@ -12,7 +12,7 @@ import { BotaoGerar, CartaoTarefa, Chips, SlotImagem, mensagem, useCusto, useTar
 // Kling Omni (7), Seedance 2.5 Reference (9) and Wan 3.0 (10).
 // Ingredients and keyframes stay in Advanced.
 
-type Modo = 'texto' | 'imagem' | 'primeiro_ultimo' | 'referencia' | 'chaves'
+type Modo = 'texto' | 'imagem' | 'primeiro_ultimo' | 'referencia' | 'chaves' | 'pose'
 
 const MODOS: { id: Modo; rotulo: string }[] = [
   { id: 'texto', rotulo: 'Text → Video' },
@@ -21,6 +21,8 @@ const MODOS: { id: Modo; rotulo: string }[] = [
   { id: 'referencia', rotulo: 'References → Video' },
   // LTX 2.5 only (local or Comfy Cloud): 2 to 8 images, each at its own moment of the clip.
   { id: 'chaves', rotulo: 'Keyframes → Video' },
+  // MiniMax H3 on the GPU only (Fun ControlNet-Union): the body pose of a video drives the new one.
+  { id: 'pose', rotulo: 'Motion from a video' },
 ]
 
 // Outros geradores abertos (backend videos_leves.py e FastH3): modos,
@@ -74,6 +76,11 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const faltaInstalar = useFaltaInstalar()
   const valorSelect = useValor(ehPika ? 'minimax-pika' : motor, apiGeradores.some((g) => g.id === motor))
   const [turbo, setTurbo] = useState(true)
+  // LTX 2.5 DFR (production quality, GPU only) and its 48 fps pass.
+  const [dfr, setDfr] = useState(false)
+  const [dfr48, setDfr48] = useState(true)
+  // Motion from a video (MiniMax H3): the uploaded clip whose pose is followed.
+  const [videoPose, setVideoPose] = useState<{ nome: string; rotulo: string } | null>(null)
   // MiniMax H3 local: Cinematic (turbo 8 passos), Pika Flex (6 passos) ou Quality (40 passos).
   const [estiloH3, setEstiloH3] = useState<'cinema' | 'pika' | 'singularity' | 'qualidade'>('cinema')
   // O item "MiniMax H3 · Pika Flex" do menu e o H3 com o estilo Pika ja escolhido.
@@ -117,9 +124,9 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const rotuloMotor = gApi ? gApi.rotulo.replace(' (nuvem)', '') : leve ? leve.rotulo : motor === 'ltx' ? 'LTX 2.5' : 'MiniMax H3'
   const modos = gApi ? MODOS.filter((m) => gApi.modos.includes(m.id))
     : leve ? MODOS.filter((m) => leve.modos.includes(m.id))
-    : motor === 'ltx' ? MODOS.filter((m) => !naNuvem || m.id !== 'referencia')
-      // MiniMax H3 aberto: referencias so na placa (ref2va, ate 9 imagens).
-      : MODOS.filter((m) => m.id !== 'chaves' && (m.id !== 'referencia' || (motor === 'minimax' && !naNuvem)))
+    : motor === 'ltx' ? MODOS.filter((m) => m.id !== 'pose' && (!naNuvem || m.id !== 'referencia'))
+      // MiniMax H3 aberto: referencias e movimento de um video so na placa.
+      : MODOS.filter((m) => m.id !== 'chaves' && ((m.id !== 'referencia' && m.id !== 'pose') || (motor === 'minimax' && !naNuvem)))
   const maxRefs = gApi ? (gApi.max_referencias ?? 1) : motor === 'minimax' || motor === 'fasth3' ? 9 : 4
   const modoOk = modos.some((m) => m.id === modo) ? modo : modos[0]?.id ?? 'texto'
   // Some sozinho quando a pessoa troca o modo (ou o modelo passa a ter o modo).
@@ -156,20 +163,24 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   // Duas imagens no mesmo quadro: o backend fica com uma so (como em FerramentasLTX).
   const chavesRepetidas = ehChaves && chavesOk.some((c, i) => i > 0 && quadroChave(c.seg, duracaoOk) === quadroChave(chavesOk[i - 1].seg, duracaoOk))
   const ehRef = modoOk === 'referencia'
-  const faltaImagem = ehChaves ? chavesOk.length < 2 : ehRef ? refsOk.length === 0 && refsVidOk.length === 0
+  const ehPose = modoOk === 'pose'
+  // DFR: so o LTX 2.5 na placa, a partir de uma imagem (de texto o no de quadros-chave falha, 12/12/2026).
+  const dfrOk = dfr && motor === 'ltx' && !naNuvem && modoOk === 'imagem'
+  const faltaImagem = ehPose ? !videoPose : ehChaves ? chavesOk.length < 2 : ehRef ? refsOk.length === 0 && refsVidOk.length === 0
     : (modoOk !== 'texto' && !inicio) || (modoOk === 'primeiro_ultimo' && !fim)
   // O Generate cinza so por falta de imagem nao dizia nada: com LTX 2.3, Wan 3.0 ou Runway
   // (so Image → Video) a aba trocava de modo sozinha e ficava so o quadro vazio
   // (varredura de 29/10/2026).
   const soDeImagem = !modos.some((m) => m.id === 'texto')
   const faltaQual = !faltaImagem ? ''
+    : ehPose ? 'Add the video with the motion to follow.'
     : ehChaves ? `Add at least 2 keyframe images (${chavesOk.length} added).`
     : ehRef ? (maxVids ? 'Add at least one reference image or video.' : 'Add at least one reference image.')
     : modoOk === 'primeiro_ultimo' ? (!inicio && !fim ? 'Add the first and the last frame.' : !inicio ? 'Add the first frame.' : 'Add the last frame.')
     : `Add a start image${soDeImagem ? `: ${rotuloMotor} only makes video from an image` : ''}.`
   const motorPedido = motor
   const limiteOk = limitePrompt(motor)
-  const nomesRefs = ehRef ? refsOk.map((r) => r.nome)
+  const nomesRefs = ehRef || ehPose ? refsOk.map((r) => r.nome)
     : [inicio, fim].filter((r): r is Referencia => !!r && modoOk !== 'texto').map((r) => r.nome)
       .slice(0, modoOk === 'primeiro_ultimo' ? 2 : 1)
 
@@ -187,7 +198,9 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const custo = useCusto({ rascunho_video: rascunho, estilo_h3: estiloPedido,
     modelo: 'video', modelo_video: motorPedido, turbo, modo_video: modoOk, prompt: prompt || 'x', proporcao: '1:1',
     proporcao_video: proporcaoOk, resolucao_video: resolucaoOk, duracao_video: duracaoOk, com_audio: audio,
-    referencias: modoOk === 'texto' ? [] : ehRef ? (nomesRefs.length ? nomesRefs : ['a.png']) : [inicio?.nome ?? 'a.png', fim?.nome ?? 'b.png'],
+    referencias: modoOk === 'texto' ? [] : ehPose ? nomesRefs : ehRef ? (nomesRefs.length ? nomesRefs : ['a.png']) : [inicio?.nome ?? 'a.png', fim?.nome ?? 'b.png'],
+        ...(dfrOk ? { dfr: true, dfr_temporal: dfr48 } : {}),
+        ...(ehPose && videoPose ? { referencias_video: [`entrada:${videoPose.nome}`] } : {}),
   })
 
   const [ajustes, setAjustes] = useState<Ajustes>(AJUSTES_VAZIOS)
@@ -225,6 +238,8 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
         ...(gApi ? {} : camposAjustes(ajustes, false)),
         ...camposLora,
         ...(ehRef && motor === 'ltx' && fundo ? { fundo_referencia: fundo.nome } : {}),
+        ...(dfrOk ? { dfr: true, dfr_temporal: dfr48 } : {}),
+        ...(ehPose && videoPose ? { referencias_video: [`entrada:${videoPose.nome}`] } : {}),
         ...(ehChaves ? { quadros_referencias: chavesOk.map((c) => quadroChave(c.seg, duracaoOk) + 1), forca_chaves: forcaChaves } : {}),
       } as Parameters<typeof api.gerar>[0])
     } catch (e) { setErro(mensagem(e)) }
@@ -263,7 +278,7 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
             <video src={urlImagem(palco)} preload="metadata" hidden
               onLoadedMetadata={(e) => setTamanhoVideo([e.currentTarget.videoWidth, e.currentTarget.videoHeight])} />
           </>) : emCurso[0] ? <CartaoTarefa t={emCurso[0]} />
-            : <div className="hf-img-vazio"><b>Your video appears here</b><span>Describe the shot on the right, then press Generate.</span></div>}
+            : <div className="hf-img-vazio"><b>Your video appears here</b><span>Describe the shot, then press Generate.</span></div>}
         </section>
 
         <aside className="hf-img-col hf-img-dir hf-vid-dir" aria-label="Create video">
@@ -283,6 +298,12 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
             <Chips rotulo="Speed" opcoes={[{ id: 1, rotulo: 'Turbo · 8 steps' }, { id: 0, rotulo: 'Quality · 40 steps' }]}
               valor={turbo ? 1 : 0} aoMudar={(v) => setTurbo(v === 1)} />
           ))}
+          {motor === 'ltx' && !naNuvem && modoOk === 'imagem' && (<>
+            <Chips rotulo="Quality" valor={dfr ? 1 : 0} aoMudar={(v) => setDfr(v === 1)}
+              opcoes={[{ id: 0, rotulo: 'Standard' }, { id: 1, rotulo: 'DFR · production', dica: 'Detail keyframes every second, then a 2x detail pass: sharper, slower' }]} />
+            {dfr && <Chips rotulo="Frame rate" valor={dfr48 ? 48 : 24} aoMudar={(v) => setDfr48(v === 48)}
+              opcoes={[{ id: 24, rotulo: '24 fps' }, { id: 48, rotulo: '48 fps · smoother', dica: 'One more pass that doubles the frames' }]} />}
+          </>)}
           {campoLora}
           </div>
         {apiOculta && <p className="hf-erro" role="alert">{apiOculta.rotulo.replace(/ \((API|nuvem)\)$/, '')} is a paid API model. To use it, turn on "Paid API models" in Comfy Cloud API (the balance at the top right). Showing LTX 2.5 instead.</p>}
@@ -293,6 +314,34 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
           {h3Local && duracaoOk > 10 && (vramGb ?? 0) < 24 && <p className="hf-erro" role="alert">Over 10 s was only tested on 24 GB+ cards. On a smaller card it may run out of memory: try 10 s or less, or Comfy Cloud.</p>}</>
           : <p className="hf-dica">MiniMax H3 is heavy: best on Comfy Cloud or a 32 GB+ GPU.</p>)}
         <Chips rotulo="Mode" opcoes={modos} valor={modoOk} aoMudar={setModo} />
+        {ehPose && (
+          <>
+            <div className="hf-campo">
+              <span>Motion video</span>
+              <div className="hf-linha-controles">
+                {videoPose ? <span className="hf-chip" title={videoPose.rotulo}>{videoPose.rotulo.length > 30 ? videoPose.rotulo.slice(0, 28) + '…' : videoPose.rotulo}
+                  <button type="button" aria-label="Remove the motion video" onClick={() => setVideoPose(null)}> ×</button></span>
+                  : <label className="hf-botao-sec">{subindo ? 'Uploading…' : '+ Video'}
+                    <input type="file" accept="video/*" className="hf-arquivo" disabled={subindo}
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void (async () => {
+                        setSubindo(true); setErro(null)
+                        try { setVideoPose({ nome: (await api.enviarReferencia(f)).nome, rotulo: f.name }) } catch (er) { setErro(mensagem(er)) } finally { setSubindo(false) }
+                      })() }} /></label>}
+              </div>
+            </div>
+            <div className="hf-slots">
+              {refsOk.map((r, i) => (
+                <SlotImagem key={r.nome + i} rotulo={`Image ${i + 1}`} valor={r}
+                  aoMudar={(n) => setRefs((a) => n ? a.map((x, j) => (j === i ? n : x)) : a.filter((_, j) => j !== i))} />
+              ))}
+              {refsOk.length < maxRefs && (
+                <SlotImagem key={`novo${refsOk.length}`} rotulo={refsOk.length ? `Image ${refsOk.length + 1}` : 'Look (optional)'}
+                  valor={null} aoMudar={(n) => n && setRefs((a) => [...a.slice(0, maxRefs), n])} />
+              )}
+            </div>
+            <p className="hf-dica">The body pose of each person in the video (up to 2) drives the new clip; describe who and where in the prompt. Optional images fix the look (@image1…).</p>
+          </>
+        )}
         {ehRef && (
           <>
             <div className="hf-slots">

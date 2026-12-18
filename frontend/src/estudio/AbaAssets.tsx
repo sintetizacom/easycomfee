@@ -3,6 +3,11 @@ import { api, urlImagem, urlMiniatura, type ItemGaleria } from '../api'
 import { eAudio, eVideo, TituloPagina } from './comum'
 import { abrirVisualizador, recriar } from './Visualizador'
 
+// A biblioteca pode ter centenas de itens. Desenhar todos de uma vez deixa a pagina
+// enorme (principalmente no celular); mostramos em lotes, mas filtramos a lista inteira
+// que ja veio do servidor para a busca continuar achando qualquer item.
+const LOTE = 24
+
 // Assets (layout de 31/10/2026): filtros por tipo, busca e ordem no topo, a grade de
 // tudo o que foi gerado e, a direita, os detalhes do item escolhido.
 
@@ -34,14 +39,17 @@ export default function AbaAssets() {
   const [antigos, setAntigos] = useState(false)
   const [sel, setSel] = useState<ItemGaleria | null>(null)
   const [falhou, setFalhou] = useState(false)
+  const [mostrando, setMostrando] = useState(LOTE)
 
   useEffect(() => { api.galeria(2000).then(setItens).catch(() => { setFalhou(true); setItens([]) }) }, [])
 
   const termo = busca.trim().toLowerCase()
-  const visiveis = (itens ?? [])
+  const filtrados = (itens ?? [])
     .filter((i) => filtro === 'tudo' || tipoDe(i) === filtro)
     .filter((i) => !termo || `${i.prompt} ${i.arquivo} ${i.modelo}`.toLowerCase().includes(termo))
     .sort((a, b) => (antigos ? a.criada_em - b.criada_em : b.criada_em - a.criada_em))
+  const visiveis = filtrados.slice(0, mostrando)
+  const restantes = filtrados.length - visiveis.length
   const atual = sel && visiveis.some((i) => i.id === sel.id) ? sel : visiveis[0] ?? null
 
   return (
@@ -53,14 +61,15 @@ export default function AbaAssets() {
               <TituloPagina antes="Everything" destaque="you made" sub="Images, videos, songs and voices, newest first." />
               <div className="hf-ast-filtros" role="group" aria-label="Filter">
                 {FILTROS.map(([f, r]) => (
-                  <button key={f} type="button" data-ativo={filtro === f} aria-pressed={filtro === f} onClick={() => setFiltro(f)}>{r}</button>
+                  <button key={f} type="button" data-ativo={filtro === f} aria-pressed={filtro === f}
+                    onClick={() => { setFiltro(f); setMostrando(LOTE) }}>{r}</button>
                 ))}
               </div>
             </div>
             <div className="hf-ast-ferramentas">
               <label className="hf-vfx-busca"><span aria-hidden>⌕</span>
-                <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Search" aria-label="Search" /></label>
-              <select className="hf-select" value={antigos ? 'a' : 'n'} onChange={(e) => setAntigos(e.target.value === 'a')} aria-label="Order">
+                <input value={busca} onChange={(e) => { setBusca(e.target.value); setMostrando(LOTE) }} placeholder="Search" aria-label="Search" /></label>
+              <select className="hf-select" value={antigos ? 'a' : 'n'} onChange={(e) => { setAntigos(e.target.value === 'a'); setMostrando(LOTE) }} aria-label="Order">
                 <option value="n">Latest</option><option value="a">Oldest</option>
               </select>
             </div>
@@ -86,6 +95,12 @@ export default function AbaAssets() {
                 </button>
               )
             })}
+            {restantes > 0 && (
+              <div className="hf-ast-mais">
+                <button type="button" className="hf-botao-sec" onClick={() => setMostrando((n) => n + LOTE)}>Show more</button>
+                <small>{restantes} more {restantes === 1 ? 'item' : 'items'}</small>
+              </div>
+            )}
           </div>
           {itens && visiveis.length === 0 && <Vazio filtro={filtro} nada={itens.length === 0} falhou={falhou} />}
         </section>

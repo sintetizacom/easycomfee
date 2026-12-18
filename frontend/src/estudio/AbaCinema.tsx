@@ -527,7 +527,7 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
             {flux3Local && <Controle icone="⛶" rotulo="Resolution" valor={tamanhoOk} aoMudar={setTamanho}
               opcoes={[{ id: 'padrao', rotulo: '1 MP · fast' }, { id: 'alta', rotulo: '2 MP' },
                 ...(castOk.length ? [] : [{ id: '4k', rotulo: '4K · slow' }])]} />}
-            <Controle icone="▦" rotulo="Takes per shot" valor={String(lote)} aoMudar={(v) => setLote(Number(v))}
+            <Controle icone="▦" rotulo="Variations per shot" valor={String(lote)} aoMudar={(v) => setLote(Number(v))}
               opcoes={[1, 2, 4].map((n) => ({ id: String(n), rotulo: `${n}` }))} />
           </>}
           {local && <Avancado valor={ajustes} aoMudar={setAjustes} comPassos={!video}

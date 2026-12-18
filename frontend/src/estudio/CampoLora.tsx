@@ -74,9 +74,10 @@ export function useLora(ativo: boolean, modelo: string, prompt?: Prompt) {
           </div>
         ) : !deOutro && <small className="hf-dica">No trigger word saved in this file. If the LoRA's page lists one, add it to the prompt.</small>}
       </>) : (
-        <small className="hf-dica">{deste.length || desconhecidas.length ? "From ComfyUI's models/loras folder."
+        <small className="hf-dica" title="Optional LoRA files (.safetensors) go in ComfyUI's models/loras folder.">
+          {deste.length || desconhecidas.length ? "From ComfyUI's models/loras folder."
           : lista.loras.length ? 'No LoRA for this model in the loras folder.'
-          : "No LoRAs found. Put .safetensors files in ComfyUI's models/loras folder."}</small>
+          : 'No optional style add-ons installed.'}</small>
       )}
     </div>
   ) : null

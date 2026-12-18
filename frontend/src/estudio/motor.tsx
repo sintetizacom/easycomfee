@@ -31,13 +31,13 @@ type Item = { id: string; rotulo: string; nuvem?: boolean; soLocal?: boolean; so
 // A model whose package is not installed does not show under "Local".
 const PACOTE: Record<string, string | string[]> = {
   krea: 'krea2', kroma: 'kroma', flux3: 'flux3', moss: 'moss', fibo2: 'fibo2', ph3image: 'ph3image', h3image: 'minimax_h3_image', klein: 'flux2_klein', qwen21: 'qwen21', zimage: 'zimage', upscale: 'upscale', trellis: 'trellis', qwen_edit: 'qwen_edit',
-  mage: 'mage', boogu: 'boogu', ernie: 'ernie', ernie_turbo: 'ernie', pixeldit: 'pixeldit', sensenova: 'sensenova', sensenova_auto: 'sensenova', ming: 'ming', mapa_imagem: 'marigold', ideogram: 'ideogram4', ltx: 'ltx25', minimax: 'minimax_h3', 'minimax-pika': 'minimax_h3', ltx23: 'avatar_ltx', longcat: 'avatar', h3_swap: 'h3_swap', wan22_replace: 'wan22_animate',
+  mage: 'mage', boogu: 'boogu', ernie: 'ernie', ernie_turbo: 'ernie', pixeldit: 'pixeldit', sensenova: 'sensenova', sensenova_auto: 'sensenova', ming: 'ming', mapa_imagem: 'marigold', ideogram: 'ideogram4', ideogram46dev: 'ideogram46', ltx: 'ltx25', minimax: 'minimax_h3', 'minimax-pika': 'minimax_h3', ltx23: 'avatar_ltx', longcat: 'avatar', h3_swap: 'h3_swap', wan22_replace: 'wan22_animate',
   // Recast: Qwen edits the first frame, then LTX 2.5 with the LTX 2.3 Union Control moves it.
   recast: ['ltx25', 'ltx23', 'qwen_edit'],
   // Modelos leves, para placas pequenas.
   flux1dev: 'flux1dev', flux1krea: 'flux1krea', flux2dev: 'flux2dev', hidream: 'hidream', chroma: 'chroma', sd35l: 'sd35l', kandinsky5i: 'kandinsky5i',
   flux1s: 'flux1s', sd35m: 'sd35m', sdxl: 'sdxl', sd15: 'sd15',
-  ltxv2b: 'ltxv2b', fasth3: 'fasth3', wan22_14b: 'wan22_14b', hunyuan15: 'hunyuan15', kandinsky5: 'kandinsky5', wan22_5b: 'wan22_5b', wan21_13b: 'wan21_13b',
+  ltxv2b: 'ltxv2b', fasth3: 'fasth3', rmbg3: 'rmbg3', h3troca: 'h3troca', ultratex: 'ultratex', wan22_14b: 'wan22_14b', hunyuan15: 'hunyuan15', kandinsky5: 'kandinsky5', wan22_5b: 'wan22_5b', wan21_13b: 'wan21_13b',
 }
 
 /** The value of a select option: "local:flux3", "nuvem:flux3". */

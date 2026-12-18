@@ -100,6 +100,10 @@ MODELOS = {
     "idol": {"rotulo": "Idol (your GPU)", "no": "", "saida_glb": 0, "modos": ["imagem"], "local": True,
              "resumo": "Open model on your GPU: a Gaussian splat and a mesh from one photo. Free. Not tested yet.",
              "pontos": ["Free", "Your GPU", "Splat + mesh"], "ajustes": []},
+    # UltraTex (aberto, SUA placa; pacote "ultratex"): o grafo e o workflows.texturizar_ultratex.
+    "ultratex": {"rotulo": "UltraTex (your GPU)", "no": "", "saida_glb": 0, "modos": ["malha"], "local": True,
+                 "resumo": "Open model on your GPU: paints your untextured model from one picture, with PBR maps. Free. Non-commercial license.",
+                 "pontos": ["Free", "Your GPU", "PBR textures"], "ajustes": []},
 }
 
 

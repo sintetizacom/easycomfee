@@ -239,7 +239,7 @@ export default function AbaMusica() {
       </div>
       <aside className="hf-img-col hf-mun-dir" aria-label="Song settings">
         <b className="hf-mun-dir-titulo">Song Settings</b>
-        {cfg?.plenio ? <p className="hf-dica">{cfg.rotulo} has its own steps on the left: lyrics, score review, then the song.</p> : <>
+        {cfg?.plenio ? <p className="hf-dica">{cfg.rotulo} has its own steps: lyrics, score review, then the song.</p> : <>
         <div className="hf-mu-ajustes">
           {/* O teto vem do modelo: enquanto o catalogo carrega nao ha teto para mostrar
               (antes aparecia um "max 3 min" inventado que depois virava 5 ou 10 min). */}

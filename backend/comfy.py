@@ -271,6 +271,52 @@ async def esta_vivo() -> bool:
         return False
 
 
+# Nos do nucleo que so existem a partir de certa versao do ComfyUI (a primeira em que o app os
+# testou). O app nao atualiza o ComfyUI de quem instalou: sem isto, a pessoa via o erro cru do motor.
+VERSAO_MINIMA = {
+    **dict.fromkeys(("Ideogram46MagicPrompt", "Ideogram46Snapback", "Ideogram4Scheduler",
+                     "ReferenceMultiLatent", "TextEncodeMingImageEdit",
+                     "LTXVAddGeneratedKeyframes", "LTXVGeneratedKeyframesToGuides",
+                     "LTXVSeparateGeneratedKeyframes", "LTXVFreezeLatent",
+                     "MiniMaxH3FunControlNetApply", "SDPoseKeypointExtractor", "SDPoseDrawKeypoints",
+                     "RTDETR_detect", "UltraTex"), "0.48"),
+    **dict.fromkeys(("RelayVSRConditioning", "MiniMaxH3ReferenceToVideo"), "0.46"),
+}
+
+
+async def versao_do_motor() -> str:
+    try:
+        async with _cliente(5) as c:
+            r = await c.get(f"{MOTOR.get()}/system_stats")
+        return r.json().get("system", {}).get("comfyui_version", "")
+    except Exception:
+        return ""
+
+
+async def conferir_versao(grafo: dict) -> None:
+    """Recusa, com uma frase clara, o grafo que usa nos que o ComfyUI local nao tem."""
+    nos = await nos_do_motor()
+    if nos is None:
+        return  # motor fora: o envio falha adiante com a mensagem dele
+    faltam = sorted({n["class_type"] for n in grafo.values()} - nos.keys())
+    if faltam:
+        _todos.pop(MOTOR.get(), None)  # a pessoa pode ter atualizado com o app aberto: le de novo
+        nos = await nos_do_motor() or {}
+        faltam = [n for n in faltam if n not in nos]
+    if not faltam:
+        return
+    atual = await versao_do_motor()
+    precisa = max((VERSAO_MINIMA[n] for n in faltam if n in VERSAO_MINIMA),
+                  key=lambda v: tuple(int(x) for x in v.split(".")), default="")
+    sua = f" (yours is {atual})" if atual else ""
+    if precisa:
+        raise ErroComfy(f"This model needs ComfyUI {precisa} or newer{sua}. Update ComfyUI "
+                        "(ComfyUI Desktop updates itself on restart; portable: run update_comfyui.bat), "
+                        "then try again.")
+    raise ErroComfy(f"Your ComfyUI{sua} is missing these nodes: {', '.join(faltam[:6])}. "
+                    "Update ComfyUI, or install the custom nodes this model needs in Config Models.")
+
+
 async def enfileirar(grafo: dict) -> str:
     """Envia o grafo e devolve o prompt_id.
 
@@ -284,6 +330,8 @@ async def enfileirar(grafo: dict) -> str:
         if fechados:
             raise ErroComfy("Este modo usa um serviço fechado (" + ", ".join(fechados) +
                             ") e a versão de modelos abertos não o envia.")
+    if not na_nuvem():
+        await conferir_versao(grafo)
     if not na_nuvem():
         # Modelo que a pessoa ja tinha em outra subpasta: o grafo pede o lugar real.
         import pacotes
@@ -508,6 +556,17 @@ async def enviar_imagem(nome: str, dados: bytes) -> str:
                          data={"overwrite": "false"})
         r.raise_for_status()
         return r.json()["name"]
+
+
+async def enviar_arquivo_3d(nome: str, dados: bytes) -> str:
+    """Sobe um modelo 3D (.glb/.obj) para input/3d do motor local. Devolve "3d/<nome>",
+    o valor que o Load3DAdvanced espera."""
+    async with _cliente(300) as c:
+        r = await c.post(f"{_base()}/upload/image", files={"image": (nome, dados)},
+                         data={"overwrite": "false", "subfolder": "3d", "type": "input"})
+        r.raise_for_status()
+        j = r.json()
+        return f"{j.get('subfolder') or '3d'}/{j['name']}"
 
 
 async def acompanhar(ao_evento, base: str | None = None):

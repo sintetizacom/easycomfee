@@ -35,7 +35,7 @@ const FERRAMENTAS: Ferramenta[] = [
     dica: 'First the scene to edit, then a photo where the new head is clearly visible.' },
   { id: 'personagem', grupo: 'People', nome: 'Character swap', frase: 'Replace the person and keep the exact pose, gaze and light.',
     imagens: [{ rotulo: 'Pose' }, { rotulo: 'Person' }, { rotulo: 'Face', opcional: true }], texto: 'opcional', pacote: 'FLUX 2 Klein 9B',
-    dica: 'Image 1 is the pose and stays fixed. Image 2 is who enters. Image 3 (optional) gives the exact face and outfit.' },
+    dica: 'Image 1 is the pose and stays fixed. Image 2 is who enters. Image 3 (optional) gives the exact face and outfit (FLUX only). MiniMax H3 also updates reflections, like a person in a mirror.' },
   { id: 'rosto', grupo: 'People', nome: 'Adjust the face', frase: 'Change the gaze, the smile and the head tilt. Nothing else moves.',
     imagens: [{ rotulo: 'Portrait' }],
     dica: 'Small moves look natural. The first run downloads the face models (a few hundred MB).' },
@@ -55,8 +55,8 @@ const FERRAMENTAS: Ferramenta[] = [
     imagens: [{ rotulo: 'Photo' }], texto: 'opcional', pacote: 'Upscalers',
     dica: 'SeedVR2 has the best texture and is the fastest. Creative invents new detail. Classic only enlarges what is there.' },
   { id: 'recorte', grupo: 'Tools', nome: 'Remove background', frase: 'Keep only the subject, on a transparent background.',
-    imagens: [{ rotulo: 'Photo' }], api: true,
-    dica: 'Runs on the Recraft API with your Comfy credits. Saves a PNG with transparency.' },
+    imagens: [{ rotulo: 'Photo' }], pacote: 'RMBG 3 (remove background)',
+    dica: 'RMBG 3 runs on your GPU for free and keeps soft edges (hair, glass, smoke); non-commercial license. Recraft runs on the API with your Comfy credits. Both save a PNG with transparency.' },
   { id: 'mapa_imagem', grupo: 'Tools', nome: 'Depth, normals, albedo', frase: 'A depth map, surface normals or the colors without light, for 3D and compositing.',
     imagens: [{ rotulo: 'Photo' }], pacote: 'Marigold v2 (maps)',
     dica: 'Marigold v2 on your GPU. Depth: near is bright. Normals: the direction each surface faces. Albedo: the colors with the light and shadows removed. New in EasyComfee: not tested yet.' },
@@ -65,7 +65,7 @@ const FERRAMENTAS: Ferramenta[] = [
 // Id do pacote no Config Models (motor.tsx PACOTE usa o id do menu: estes sao os modelos).
 const MODELO_DO_PACOTE: Record<string, string> = {
   'Qwen Image 2.1': 'qwen21', 'TRELLIS 2 (3D)': 'trellis', 'Upscalers': 'upscale', 'Z-Image Turbo (creative upscale)': 'zimage',
-  'Qwen Image Edit 2511': 'qwen_edit', 'Marigold v2 (maps)': 'mapa_imagem', 'Krea 2': 'krea', 'FLUX 3 Image Klein': 'flux3', 'FLUX 2 Klein 9B': 'klein', 'Z-Image Turbo': 'zimage',
+  'Qwen Image Edit 2511': 'qwen_edit', 'Marigold v2 (maps)': 'mapa_imagem', 'RMBG 3 (remove background)': 'rmbg3', 'MiniMax H3 character swap': 'h3troca', 'Krea 2': 'krea', 'FLUX 3 Image Klein': 'flux3', 'FLUX 2 Klein 9B': 'klein', 'Z-Image Turbo': 'zimage',
 }
 
 // Relight pelo Magnific (presets.RELUZ metodos.nuvem): descreve a luz OU copia de uma foto.
@@ -210,6 +210,8 @@ export default function AbaEditar() {
   const [prioridade, setPrioridade] = useState('rapido')
   const [tipoControle, setTipoControle] = useState('contorno')
   const [tipoMapa, setTipoMapa] = useState('depth')
+  // Remove background: RMBG 3 na placa (gratis) ou Recraft por API.
+  const [metodoRecorte, setMetodoRecorte] = useState<'rmbg3' | 'recraft'>('rmbg3')
   // Direct each face: os ajustes de cada pessoa achada (PainelOlhares).
   const [olhar, setOlhar] = useState<AjustesOlhar>(OLHAR_VAZIO)
   const [previaOlhar, setPreviaOlhar] = useState<{ url: string; chave: string } | null>(null)
@@ -248,15 +250,18 @@ export default function AbaEditar() {
   const escalasOk = ESCALAS_AMPLIAR[metodoAmpliar] ?? [2]
   const escalaOk = escalasOk.includes(escalaAmpliar) ? escalaAmpliar : escalasOk[0]
   const motorApi = comFrase && motorOrbita !== 'flux3ref'
+  const recorteApi = f?.id === 'recorte' && metodoRecorte === 'recraft'
   const pacoteAtual = com3d ? (faltaInstalar('trellis') ? 'TRELLIS 2 (3D)' : 'Qwen Image Edit 2511')
     : comFrase ? (motorApi ? undefined : 'FLUX 3 Image Klein')
     : luzApi ? undefined
     : f?.id === 'angulo' && metodoAngulo === 'personagem' ? 'FLUX 2 Klein 9B'
+    : f?.id === 'personagem' && prioridade === 'h3' ? 'MiniMax H3 character swap'
+    : recorteApi ? undefined
     : f?.id === 'ampliar' ? (ampliarApi ? undefined : metodoAmpliar === 'criativo' ? 'Z-Image Turbo (creative upscale)' : 'Upscalers')
     : f?.pacote
   const modeloPacote = pacoteAtual ? MODELO_DO_PACOTE[pacoteAtual] : undefined
   const naoInstalado = !!f && !f.api && !!modeloPacote && faltaInstalar(modeloPacote)
-  const soLocal = !!f && !f.api && !motorApi && !ampliarApi && !luzApi && naNuvem
+  const soLocal = !!f && !f.api && !motorApi && !ampliarApi && !luzApi && !recorteApi && naNuvem
   const nomes = imgs.filter((r): r is Referencia => !!r).map((r) => r.nome)
   const faltaImagem = !!f && f.imagens.some((s, i) => !s.opcional && !imgs[i])
   const faltaTexto = (f?.texto === 'obrigatorio' && !texto.trim()) || (f?.id === 'area' && !alvoArea.trim())
@@ -284,6 +289,7 @@ export default function AbaEditar() {
     ...(f.id === 'personagem' ? { prioridade } : {}),
     ...(f.id === 'controle' ? { tipo_controle: tipoControle } : {}),
     ...(f.id === 'mapa_imagem' ? { mapa_imagem: tipoMapa } : {}),
+    ...(f.id === 'recorte' && metodoRecorte === 'rmbg3' ? { variante: 'rmbg3' } : {}),
     ...(f.id === 'olhares' ? { olhar_etapa: 'aplicar', olhar_ajustes: JSON.stringify(olhar) } : {}),
     ...(f.id === 'rosto' ? { rosto } : {}),
     ...(f.id === 'area' ? { mascara_alvo: alvoArea, mascara_expandir: bordaArea, mascara_suavizar: Math.max(6, bordaArea) } : {}),
@@ -421,11 +427,25 @@ export default function AbaEditar() {
   return (
     <div className="hf-aba hf-img hf-edt">
       <TituloPagina antes="Edit your" destaque="photo" sub="Change the light or the angle, swap a head or a character, upscale or cut out." />
+      <div className="hf-edt-mobile-tools">
+        <label className="hf-campo"><span>Edit tool</span>
+          <select className="hf-select" value={f?.id ?? ''} aria-label="Edit tool"
+            onChange={(e) => { const x = FERRAMENTAS.find((y) => y.id === e.target.value); if (x) abrir(x) }}>
+            {grupos.map((g) => (
+              <optgroup key={g} label={g}>
+                {FERRAMENTAS.filter((x) => x.grupo === g).map((x) => (
+                  <option key={x.id} value={x.id}>{x.nome}{x.api ? ' · API' : ''}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </div>
       <div className="hf-edt-grade">
         <aside className="hf-img-col hf-edt-esq" aria-label="Edit tools">
           <div>
             <h2 className="hf-edt-titulo">Edit tools</h2>
-            <p className="hf-dica">Change the light, angle, swap a head or a character, make a character sheet. Pick a tool and edit your photo.</p>
+            <p className="hf-dica">Pick a tool. Its photo inputs and settings appear alongside.</p>
           </div>
           {esperando && (
             <div className="hf-editar-esperando">
@@ -477,7 +497,7 @@ export default function AbaEditar() {
               <div className="hf-orbita-caixa">
                 <span className="hf-orbita-caixa-nome">Original</span>
                 {imgs[0] ? <img src={imgs[0].url} alt="Your photo" />
-                  : <span className="hf-orbita-vazio">Add a photo in the box on the right</span>}
+                  : <span className="hf-orbita-vazio">Add a photo to get started</span>}
               </div>
               <div className="hf-orbita-caixa">
                 <span className="hf-orbita-caixa-nome">{verResultado ? 'Saved edit' : 'Live preview'}</span>
@@ -493,7 +513,7 @@ export default function AbaEditar() {
               <div className="hf-orbita-caixa">
                 <span className="hf-orbita-caixa-nome">Original</span>
                 {imgs[0] ? <img src={imgs[0].url} alt="Your photo" />
-                  : <span className="hf-orbita-vazio">Add a photo in the box on the right</span>}
+                  : <span className="hf-orbita-vazio">Add a photo to get started</span>}
               </div>
               <div className="hf-orbita-caixa">
                 <span className="hf-orbita-caixa-nome">{verResultado ? 'Saved edit' : 'Live preview'}</span>
@@ -510,7 +530,7 @@ export default function AbaEditar() {
                 {imgs[0] && depois ? <ThenNow antes={imgs[0].url} depois={urlImagem(depois)} modo="cortina" rotulos={['Before', 'After']} />
                   : depois ? <img src={urlImagem(depois)} alt="Result" />
                   : imgs[0] ? <img src={imgs[0].url} alt="Your photo" />
-                  : <div className="hf-img-vazio"><b>{f ? 'Drop a photo to start' : 'Pick a tool'}</b><span>{f ? 'Use the box on the right, or drag one from a gallery.' : 'Choose an edit on the left.'}</span></div>}
+                  : <div className="hf-img-vazio"><b>{f ? 'Drop a photo to start' : 'Pick a tool'}</b><span>{f ? 'Use the Photo box, or drag one from a gallery.' : 'Choose an edit from the list.'}</span></div>}
               </div>
             </div>
           )}
@@ -666,7 +686,7 @@ export default function AbaEditar() {
           </>)}
           {f.id === 'personagem' && (
             <div className="hf-linha-controles">
-              <Chips rotulo="Priority" opcoes={[{ id: 'rapido', rotulo: 'Fast · 4 steps' }, { id: 'fiel', rotulo: 'Faithful · 20 steps' }]}
+              <Chips rotulo="Priority" opcoes={[{ id: 'rapido', rotulo: 'Fast · 4 steps' }, { id: 'fiel', rotulo: 'Faithful · 20 steps' }, { id: 'h3', rotulo: 'MiniMax H3 · 6 steps' }]}
                 valor={prioridade} aoMudar={setPrioridade} />
             </div>
           )}
@@ -727,6 +747,9 @@ export default function AbaEditar() {
             </div>
           )}
           {f.id === 'olhares' && <PainelOlhares foto={nomes[0] ?? null} valor={olhar} aoMudar={(v) => { setVerResultado(null); setOlhar(v) }} />}
+          {f.id === 'recorte' && (
+            <div className="hf-linha-controles"><Chips rotulo="Model" opcoes={[{ id: 'rmbg3' as const, rotulo: 'RMBG 3 · your GPU' }, { id: 'recraft' as const, rotulo: 'Recraft · API' }]} valor={metodoRecorte} aoMudar={setMetodoRecorte} /></div>
+          )}
           {f.id === 'mapa_imagem' && (
             <div className="hf-linha-controles"><Chips rotulo="Map" opcoes={[{ id: 'depth', rotulo: 'Depth' }, { id: 'normals', rotulo: 'Normals' }, { id: 'albedo', rotulo: 'Albedo' }]} valor={tipoMapa} aoMudar={setTipoMapa} /></div>
           )}
@@ -746,7 +769,7 @@ export default function AbaEditar() {
               <button type="button" className="hf-link hf-link-neon" onClick={() => { trocarMotor('local').catch((e) => setErro(mensagem(e))) }}>Switch to Local</button></span>}
             {naoInstalado && <AvisoInstalar rotulo={pacoteAtual!} semMenu />}
             {erro && <p className="hf-erro" role="alert">{erro}</p>}
-          </>) : <p className="hf-dica">Pick a tool on the left.</p>}
+          </>) : <p className="hf-dica">Pick a tool from the list.</p>}
         </aside>
       </div>
 

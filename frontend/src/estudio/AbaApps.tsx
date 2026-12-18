@@ -154,38 +154,46 @@ function avisoMaqueteVisto() {
 
 function AvisoMaquete({ aoFechar }: { aoFechar: () => void }) {
   const [naoMostrar, setNaoMostrar] = useState(false)
-  const botao = useRef<HTMLButtonElement>(null)
-  useEffect(() => { botao.current?.focus() }, [])
+  const janela = useRef<HTMLDivElement>(null)
+  // Focar a propria janela (em vez do botao no fim) mantem a rolagem no topo:
+  // no celular o foco no "Got it" abria o aviso no meio do texto, sem o titulo.
+  useEffect(() => { janela.current?.focus({ preventScroll: true }) }, [])
   const fechar = () => {
     if (naoMostrar) { try { localStorage.setItem(CHAVE_AVISO_MAQUETE, '1') } catch { /* sem armazenamento: so nao lembra */ } }
     aoFechar()
   }
   return (
     <div className="hf-aviso-fundo" onClick={fechar}>
-      <div className="hf-aviso-janela" role="dialog" aria-modal="true" aria-labelledby="aviso-maquete-titulo"
+      <div ref={janela} tabIndex={-1} className="hf-aviso-janela" role="dialog" aria-modal="true" aria-labelledby="aviso-maquete-titulo"
         onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') fechar() }}>
         <span className="hf-selo-neon hf-selo-solto">Beta</span>
         <h2 id="aviso-maquete-titulo">3D render → Video: before you start</h2>
-        <ul>
-          <li><b>Still in development:</b> it needs more testing, results change from shot to shot and some renders will not work yet.</li>
-          <li><b>Tested only on NVIDIA</b> cards (RTX 5070 Ti, 16 GB). Other GPUs may not work.</li>
-          <li><b>Needs 16 GB of VRAM or more.</b> On 16 GB keep 720p videos to 10 s or less (576p handles the full 14.7 s); with more VRAM, up to 1080p.</li>
-          <li><b>Go easy on PCs with little memory:</b> close heavy apps (Premiere, After Effects, games) and run one generation at a time.</li>
-          <li><b>The video runs on your GPU only.</b> The realistic frames can also use paid Comfy Cloud models, with your credits.</li>
+        <p className="hf-aviso-resumo">Turns a gray 3D render into a realistic video. Still experimental: try a short clip first.</p>
+        <ul className="hf-aviso-curto">
+          <li><b>Needs 16 GB of VRAM or more.</b> On 16 GB, keep 720p clips to 10 s or less (576p handles up to 14.7 s).</li>
+          <li><b>Runs on your GPU only.</b> Close heavy apps and run one generation at a time.</li>
+          <li><b>Best with block-like renders</b> that roughly match the real object — not a featureless cube.</li>
         </ul>
-        <h3>Two modes</h3>
-        <ul>
-          <li><b>Advanced · 3 steps</b> (default): <b>1</b> take screenshots of your gray render where the camera shows something new;{' '}
-            <b>2</b> in Cinema Studio, describe the scene, add a character sheet of each element (with its name) and shoot each frame until it looks right;{' '}
-            <b>3</b> generate the video. About 1 to 1.5 min per frame and 5 to 8 min per video on 16 GB.</li>
-          <li><b>Simple:</b> your gray render plus your own image of frame 1. LTX keeps the camera and motion of the render
-            and paints the scene like that image.</li>
-        </ul>
-        <p className="hf-dica">Best results when the blocks have the rough shape of the real object (a low sports car, a person), not just a cube.
-          More tips in “Beta · Tips”, next to the page title.</p>
+        <details className="hf-aviso-detalhes">
+          <summary>More details and the two modes</summary>
+          <ul>
+            <li><b>Still in development:</b> it needs more testing, results change from shot to shot and some renders will not work yet.</li>
+            <li><b>Tested only on NVIDIA</b> cards (RTX 5070 Ti, 16 GB). Other GPUs may not work; with more VRAM, up to 1080p.</li>
+            <li><b>The realistic frames</b> can also use paid Comfy Cloud models, with your credits.</li>
+          </ul>
+          <h3>Two modes</h3>
+          <ul>
+            <li><b>Advanced · 3 steps</b> (default): <b>1</b> take screenshots of your gray render where the camera shows something new;{' '}
+              <b>2</b> in Cinema Studio, describe the scene, add a character sheet of each element (with its name) and shoot each frame until it looks right;{' '}
+              <b>3</b> generate the video. About 1 to 1.5 min per frame and 5 to 8 min per video on 16 GB.</li>
+            <li><b>Simple:</b> your gray render plus your own image of frame 1. LTX keeps the camera and motion of the render
+              and paints the scene like that image.</li>
+          </ul>
+          <p className="hf-dica">More tips in “Beta · Tips”, next to the page title.</p>
+        </details>
         <div className="hf-linha-controles">
           <label className="hf-toggle"><input type="checkbox" checked={naoMostrar} onChange={(e) => setNaoMostrar(e.target.checked)} /> Don't show this again</label>
-          <button ref={botao} type="button" className="hf-gerar" onClick={fechar}>Got it</button>
+          <button type="button" className="hf-gerar" onClick={fechar}>Got it</button>
         </div>
       </div>
     </div>
@@ -866,8 +874,8 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
               : resultado ? <video src={transparente || urlImagem(resultado)} controls autoPlay loop muted playsInline />
               : apagarApi && video ? <MascaraVideo videoUrl={urlEntrada(video.nome)} aoMudar={setMascara} />
               : video ? <video src={urlEntrada(video.nome)} controls muted playsInline />
-              : app ? <><video src={`/exemplos/${app.id}.mp4?v=17`} autoPlay loop muted playsInline /><span className="hf-vfx-exemplo">Example · drop your video on the right</span></>
-              : <div className="hf-img-vazio"><b>Pick an effect</b><span>Choose one on the left.</span></div>}
+              : app ? <><video src={`/exemplos/${app.id}.mp4?v=17`} autoPlay loop muted playsInline /><span className="hf-vfx-exemplo">Example · drop your video in the panel</span></>
+              : <div className="hf-img-vazio"><b>Pick an effect</b><span>Choose one from the list.</span></div>}
           </div>
           {transparente && <AjustesRecorte valor={recorte} aoMudar={setRecorte} webm={urlRecorte('webm')} mov={urlRecorte('mov')} />}
         </section>
@@ -1073,7 +1081,7 @@ export default function AbaApps({ naNuvem }: { naNuvem: boolean }) {
           {erro && !(app.chaves && video && modoMaquete === 'avancado') && <p className="hf-erro" role="alert">{erro}</p>}
         </div>
         </>)}
-          </>) : <p className="hf-dica">Pick an effect on the left.</p>}
+          </>) : <p className="hf-dica">Pick an effect from the list.</p>}
         </aside>
       </div>
       {app && (<>

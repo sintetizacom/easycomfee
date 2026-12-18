@@ -15,6 +15,7 @@ const PONTO_DE_PARTIDA = [
   { id: 'imagem', icone: '🖼', rotulo: 'From an image', frase: 'A picture of one object becomes a 3D model.' },
   { id: 'vistas', icone: '◫', rotulo: 'From several views', frase: 'Front, left, back and right: a more faithful shape.' },
   { id: 'texto', icone: '✍', rotulo: 'From text', frase: 'Describe the object. No image needed.' },
+  { id: 'malha', icone: '🎨', rotulo: 'Texture my model', frase: 'Your untextured model (.glb or .obj) gets painted from one picture.' },
 ]
 
 // As vistas extras (a frente e a imagem principal): o nome que o servidor espera e o rotulo na tela.
@@ -23,7 +24,7 @@ const VISTAS = [
   { id: 'costas', rotulo: 'Back' },
   { id: 'direita', rotulo: 'Right' },
 ] as const
-type Modo = 'imagem' | 'vistas' | 'texto'
+type Modo = 'imagem' | 'vistas' | 'texto' | 'malha'
 
 // ---- historico (o que cada modelo gerado usou), guardado no navegador ----
 type Meta = { modelo: string; modo: string; texto?: string; imagem?: string; vistas?: number; textura: boolean; ajustes: Valores; criado: number }
@@ -166,10 +167,24 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
   const tarefas = useTarefas()
   const [catalogo, setCatalogo] = useState<ModeloCat[]>([])
   const [modo, setModo] = useState<Modo>('imagem')
-  const [escolha, setEscolha] = useState<Record<string, string>>({ imagem: 'tripo', vistas: 'tripo', texto: 'tripo_texto' })
+  const [escolha, setEscolha] = useState<Record<string, string>>({ imagem: 'tripo', vistas: 'tripo', texto: 'tripo_texto', malha: 'ultratex' })
   const [imagem, setImagem] = useState<Referencia | null>(null)
   const [outrasVistas, setOutrasVistas] = useState<Record<string, Referencia | null>>({})
   const [texto, setTexto] = useState('')
+  // UltraTex: o modelo 3D sem textura, ja enviado ao motor ("3d/<nome>").
+  const [malha, setMalha] = useState<{ nome: string; arquivo: string } | null>(null)
+  const [enviandoMalha, setEnviandoMalha] = useState(false)
+  const enviarMalha = async (f: File | undefined) => {
+    if (!f) return
+    setErro(null); setEnviandoMalha(true)
+    try {
+      const corpo = new FormData(); corpo.append('arquivo', f)
+      const r = await fetch('/api/malha3d', { method: 'POST', body: corpo })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'Could not send the 3D file.')
+      setMalha({ nome: j.nome, arquivo: f.name })
+    } catch (e) { setErro(mensagem(e)) } finally { setEnviandoMalha(false) }
+  }
   const [textura, setTextura] = useState(true)
   const [ajustes, setAjustes] = useState<Record<string, Valores>>({})
   const [aberto, setAberto] = useState(false)
@@ -193,14 +208,16 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
 
   const porTexto = modo === 'texto'
   const porVistas = modo === 'vistas'
+  const porMalha = modo === 'malha'
   const vistasEnviadas = Object.fromEntries(VISTAS.filter((v) => outrasVistas[v.id]).map((v) => [v.id, outrasVistas[v.id]!.nome]))
   const pedido = { modelo: 'modelo3d', modelo_3d: modelo, textura_3d: textura, ajustes_3d: valores(modelo),
     prompt: porTexto ? texto.trim() : '', proporcao: '1:1', referencias: !porTexto && imagem ? [imagem.nome] : [],
-    ...(porVistas ? { vistas_3d: vistasEnviadas } : {}) }
+    ...(porVistas ? { vistas_3d: vistasEnviadas } : {}), ...(porMalha && malha ? { malha_3d: malha.nome } : {}) }
   // Idol roda na placa (pacote "idol"); os outros sao de API, na Comfy Cloud.
   const { instalados } = useContext(MotorCtx)
-  const semIdol = !!cfg?.local && !!instalados && !instalados.has('idol')
-  const pronto = !!cfg && (cfg.local ? !naNuvem && !semIdol : naNuvem) && (porTexto ? !!texto.trim() : !!imagem)
+  const pacoteLocal = modelo === 'ultratex' ? 'ultratex' : 'idol'
+  const semIdol = !!cfg?.local && !!instalados && !instalados.has(pacoteLocal)
+  const pronto = !!cfg && (cfg.local ? !naNuvem && !semIdol : naNuvem) && (porTexto ? !!texto.trim() : !!imagem) && (!porMalha || !!malha)
   const custo = useCusto(pronto ? pedido : null)
 
   const gerar = async () => {
@@ -256,8 +273,16 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
       <div className="hf-barra-prompt">
         <div className="hf-vz-corpo">
           <section className="hf-vz-coluna">
-            <span className="hf-grupo-rotulo">{porTexto ? 'Describe it' : porVistas ? 'Your views' : 'Your image'}</span>
-            {porTexto
+            <span className="hf-grupo-rotulo">{porTexto ? 'Describe it' : porVistas ? 'Your views' : porMalha ? 'Your model and how it should look' : 'Your image'}</span>
+            {porMalha
+              ? <div className="hf-m3d-vistas">
+                  <label className="hf-botao-sec" aria-busy={enviandoMalha}>
+                    {enviandoMalha ? 'Sending…' : malha ? `3D model: ${malha.arquivo}` : '+ 3D model (.glb or .obj)'}
+                    <input type="file" accept=".glb,.obj" hidden onChange={(e) => { void enviarMalha(e.target.files?.[0]); e.target.value = '' }} />
+                  </label>
+                  <SlotImagem rotulo="Look (front)" valor={imagem} aoMudar={setImagem} />
+                </div>
+              : porTexto
               ? <textarea aria-label="Describe the object" className="hf-vz-caixa" rows={8} maxLength={600} value={texto} onChange={(e) => setTexto(e.target.value)}
                   placeholder="A small wooden chair with a red cushion, cartoon style" />
               : porVistas
@@ -267,7 +292,8 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
                       aoMudar={(r) => setOutrasVistas((x) => ({ ...x, [v.id]: r }))} />)}
                   </div>
                 : <SlotImagem rotulo="Image" valor={imagem} aoMudar={setImagem} />}
-            <p className="hf-dica">{porTexto ? 'Say what it is, the material and the style. One object works best.'
+            <p className="hf-dica">{porMalha ? 'The model needs UV coordinates (most exports have them). The picture shows the object from the front, on a plain background.'
+              : porTexto ? 'Say what it is, the material and the style. One object works best.'
               : porVistas ? 'The front is required. Add the other sides you have: each one makes the back and sides less guessed.'
               : 'One object on a plain background works best.'}</p>
           </section>
@@ -289,12 +315,12 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
 
           <aside className="hf-vz-coluna hf-vzn-dir" aria-label="Settings">
             <span className="hf-grupo-rotulo">Settings</span>
-            <label className="hf-m3d-chave hf-m3d-chave-grande">
+            {!porMalha && <label className="hf-m3d-chave hf-m3d-chave-grande">
               <input type="checkbox" checked={textura} onChange={(e) => setTextura(e.target.checked)} />
               {modelo === 'meshy_relevo'
                 ? <><span>Color from the photo</span><small>Colors the GLB. STL and 3MF stay white.</small></>
                 : <><span>Textures and colors</span><small>Off gives only the bare shape (grey).</small></>}
-            </label>
+            </label>}
             <details className="hf-m3d-avancado" open={aberto} onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)}>
               <summary>{cfg?.rotulo ?? 'Model'} settings{mudouAlgum && <em> · changed</em>}</summary>
               <div className="hf-m3d-ajustes">
@@ -317,7 +343,7 @@ export default function AbaModelos3D({ naNuvem }: { naNuvem: boolean }) {
             )}
             {cfg?.local
               ? (naNuvem ? <p className="hf-dica">{cfg.rotulo} runs on your GPU: switch the engine to Local.</p>
-                : semIdol ? <p className="hf-dica">Install “Idol (photo to 3D splat)” in Config Models to use it.</p> : null)
+                : semIdol ? <p className="hf-dica">Install “{modelo === 'ultratex' ? 'UltraTex (texture a 3D model)' : 'Idol (photo to 3D splat)'}” in Config Models to use it.</p> : null)
               : !naNuvem && <p className="hf-dica">The 3D models run on Comfy Cloud (credits). <BotaoNuvem /></p>}
             <BotaoGerar rotulo="Generate 3D ✦" est={custo} desligado={!pronto} aoClicar={gerar} />
             {erro && <p className="hf-erro" role="alert">{erro}</p>}

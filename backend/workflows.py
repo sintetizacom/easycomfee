@@ -4,7 +4,7 @@ Cada funcao devolve um dicionario {id_do_no: {class_type, inputs}} pronto para
 POST em /prompt. A fiacao reproduz os templates oficiais do ComfyUI.
 """
 
-from presets import (AMPLIAR, ANGULO, CONTROLE, EDICAO, IDEOGRAM, LLM, MASCARA, TRELLIS,
+from presets import (AMPLIAR, RMBG3, H3_TROCA, ULTRATEX, ANGULO, CONTROLE, EDICAO, IDEOGRAM, LLM, MASCARA, TRELLIS,
                      NUVEM, PERSONAGEM, RELUZ, ROSTO, SIMPLE,
                      VIDEO_AMPLIAR_LTX, VIDEO_LIMPAR, VIDEO_LTX,
                      VIDEO_FASTH3, VIDEO_MINIMAX_NUVEM,
@@ -36,6 +36,12 @@ def gerar_simples(modelo, prompt, negativo, seed, largura, altura,
         if referencias:
             raise ValueError("Este gerador não aceita referência de personagem.")
         return _grafo_h3image(p, prompt, seed, prefixo, largura=largura, altura=altura)
+    if p.get("encoder") == "ideogram46":
+        if lote > 1:
+            raise ValueError("Ideogram 4.6 Dev gera uma imagem por vez")
+        if referencias:
+            raise ValueError("Este gerador não aceita referência de personagem.")
+        return _grafo_ideogram46(p, prompt, seed, prefixo, largura=largura, altura=altura)
     if p.get("encoder") == "ming":
         if referencias:
             raise ValueError("Este gerador não aceita referência de personagem.")
@@ -1977,6 +1983,135 @@ def recortar_fundo(imagem, prefixo="recorte"):
     return g
 
 
+def recortar_fundo_rmbg3(imagem, seed=42, prefixo="recorte"):
+    """Remove o fundo pelo RMBG 3.0, local (ver presets.RMBG3).
+
+    O FIBO 2 recebe a foto e a instrucao fixa e devolve a mascara em cinza (branco =
+    sujeito). Ela vira o alfa da foto original: JoinImageWithAlpha inverte a mascara,
+    por isso ela entra invertida, como no template. Sai um PNG transparente."""
+    p = RMBG3
+    return {
+        "foto": {"class_type": "LoadImage", "inputs": {"image": imagem}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": "fibo2", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+        "cond": {"class_type": "TextEncodeFibo2",
+                 "inputs": {"clip": ["clip", 0], "vae": ["vae", 0], "prompt": p["instrucao"],
+                            "negative_prompt": "", "width": 0, "height": 0, "batch_size": 1,
+                            "images.image_1": ["foto", 0]}},
+        "amostra": {"class_type": "KSampler",
+                    "inputs": {"model": ["unet", 0], "positive": ["cond", 0], "negative": ["cond", 1],
+                               "latent_image": ["cond", 2], "seed": seed, "steps": p["passos"], "cfg": 1.0,
+                               "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
+        "mascara": {"class_type": "ImageToMask", "inputs": {"image": ["decodifica", 0], "channel": "red"}},
+        "inverte": {"class_type": "InvertMask", "inputs": {"mask": ["mascara", 0]}},
+        "junta": {"class_type": "JoinImageWithAlpha", "inputs": {"image": ["foto", 0], "alpha": ["inverte", 0]}},
+        "salva": {"class_type": "SaveImage", "inputs": {"images": ["junta", 0], "filename_prefix": prefixo}},
+    }
+
+
+def trocar_personagem_h3(cena, pessoa, extra, seed, prefixo="saida"):
+    """Character swap pelo MiniMax H3 Image + LoRA de troca (ver presets.H3_TROCA).
+    `cena` e a foto (<Picture 1>), `pessoa` quem entra (<Picture 2>); `extra` e o texto
+    opcional do usuario, somado a instrucao fixa."""
+    p = H3_TROCA
+    texto = p["instrucao"] + (f" {extra.strip()}" if extra and extra.strip() else "")
+    return {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "lora": {"class_type": "LoraLoaderModelOnly",
+                 "inputs": {"model": ["unet", 0], "lora_name": win(p["lora"]), "strength_model": 1.0}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": "minimax", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+        "cena": {"class_type": "LoadImage", "inputs": {"image": cena}},
+        "pessoa": {"class_type": "LoadImage", "inputs": {"image": pessoa}},
+        "esc_mp": {"class_type": "ResizeImageMaskNode",
+                   "inputs": {"input": ["cena", 0], "resize_type": "scale total pixels",
+                              "resize_type.megapixels": p["megapixels"], "scale_method": "area"}},
+        "esc_m": {"class_type": "ResizeImageMaskNode",
+                  "inputs": {"input": ["esc_mp", 0], "resize_type": "scale to multiple",
+                             "resize_type.multiple": 32, "scale_method": "area"}},
+        "medida": {"class_type": "GetImageSize", "inputs": {"image": ["esc_m", 0]}},
+        "cond": {"class_type": "MiniMaxH3ImageConditioning",
+                 "inputs": {"clip": ["clip", 0], "vae": ["vae", 0], "prompt": texto,
+                            "images.image_1": ["esc_m", 0], "images.image_2": ["pessoa", 0],
+                            "width": ["medida", 0], "height": ["medida", 1]}},
+        "neg": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["cond", 0]}},
+        "amostra": {"class_type": "KSampler",
+                    "inputs": {"model": ["lora", 0], "positive": ["cond", 0], "negative": ["neg", 0],
+                               "latent_image": ["cond", 1], "seed": seed, "steps": p["passos"], "cfg": 1.0,
+                               "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
+        "salva": {"class_type": "SaveImage", "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}},
+    }
+
+
+def texturizar_ultratex(malha, referencia, seed=1, prefixo="editor/modelo3d"):
+    """UltraTex: `malha` e o arquivo 3D na pasta de entrada (ex.: "3d/x.glb"), `referencia`
+    a imagem de como o objeto deve ficar, vista de frente (ver presets.ULTRATEX)."""
+    p = ULTRATEX
+    v, t = p["vista"], p["textura"]
+    g = {
+        "carga": {"class_type": "Load3DAdvanced",
+                  "inputs": {"model_file": malha, "viewport_state": {}, "width": v, "height": v}},
+        "malha": {"class_type": "Get3DComponents", "inputs": {"model_3d": ["carga", 0]}},
+        "camera": {"class_type": "CreateCameraInfo",
+                   "inputs": {"mode": "orbit", "mode.yaw": 0.0, "mode.pitch": 0.0, "mode.distance": 4.0,
+                              "target_x": 0.0, "target_y": 0.0, "target_z": 0.0, "roll": 0.0,
+                              "fov": 35.0, "zoom": 1.0, "camera_type": "perspective"}},
+        "orbita": {"class_type": "CreateCameraOrbit",
+                   "inputs": {"camera_info": ["camera", 0], "count": 4, "yaw": 360.0, "pitch": 0.0,
+                              "poles": "top and bottom"}},
+        "normais": {"class_type": "RenderMesh",
+                    "inputs": {"mesh": ["malha", 0], "camera_info": ["orbita", 0], "mode": "world normal",
+                               "width": v, "height": v, "background": "#ffffff"}},
+        "ref": {"class_type": "LoadImage", "inputs": {"image": referencia}},
+        "ref_esc": {"class_type": "ResizeAndPadImage",
+                    "inputs": {"image": ["ref", 0], "target_width": v, "target_height": v,
+                               "padding_color": "white", "interpolation": "area"}},
+        "fundo_m": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": p["recorte"]}},
+        "ref_mascara": {"class_type": "RemoveBackground",
+                        "inputs": {"bg_removal_model": ["fundo_m", 0], "image": ["ref_esc", 0]}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "esparsa": {"class_type": "BlockSparseAttention",
+                    "inputs": {"model": ["unet", 0], "selection": "sla", "selection.keep_percent": 20.0,
+                               "start_percent": 0.0, "end_percent": 1.0, "dense_blocks": "",
+                               "min_tokens": 12288, "extra_tokens": 256,
+                               "sink_conditioning": "exact_kv_and_rows", "verbose": False}},
+        "destilada": {"class_type": "LoraLoaderModelOnly",
+                      "inputs": {"model": ["esparsa", 0], "lora_name": win(p["lora_destilada"]), "strength_model": 0.5}},
+        "m_cor": {"class_type": "LoraLoaderModelOnly",
+                  "inputs": {"model": ["destilada", 0], "lora_name": win(p["lora_cor"]), "strength_model": 1.0}},
+        "m_metal": {"class_type": "LoraLoaderModelOnly",
+                    "inputs": {"model": ["esparsa", 0], "lora_name": win(p["lora_metal"]), "strength_model": 1.0}},
+        "vazio": {"class_type": "ConditioningLoader", "inputs": {"conditioning_name": win(p["vazio"])}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+        "cond": {"class_type": "UltraTexConditioning",
+                 "inputs": {"conditioning": ["vazio", 0], "vae": ["vae", 0], "normals": ["normais", 0],
+                            "masks": ["normais", 1], "reference": ["ref_esc", 0],
+                            "reference_mask": ["ref_mascara", 0], "extra_views": "off"}},
+        "latente": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": v, "height": v, "batch_size": 6}},
+    }
+    for nome, modelo, passos, sem in (("cor", "m_cor", p["passos_cor"], seed), ("metal", "m_metal", p["passos_metal"], seed + 3)):
+        g[f"a_{nome}"] = {"class_type": "KSampler",
+                          "inputs": {"model": [modelo, 0], "positive": ["cond", 0], "negative": ["cond", 0],
+                                     "latent_image": ["latente", 0], "seed": sem, "steps": passos, "cfg": 1.0,
+                                     "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}}
+        g[f"d_{nome}"] = {"class_type": "VAEDecode", "inputs": {"samples": [f"a_{nome}", 0], "vae": ["vae", 0]}}
+        g[f"b_{nome}"] = {"class_type": "BakeTextureFromViews",
+                          "inputs": {"mesh": ["malha", 0], "images": [f"d_{nome}", 0], "camera_info": ["orbita", 0],
+                                     "resolution": t, "blend_exponent": 4.0, "fill_unseen": True}}
+    g["canais"] = {"class_type": "SplitImageChannels", "inputs": {"image": ["b_metal", 0]}}
+    g["aplica"] = {"class_type": "ApplyTextureToMesh",
+                   "inputs": {"mesh": ["malha", 0], "base_color": ["b_cor", 0],
+                              "metallic": ["canais", 2], "roughness": ["canais", 1]}}
+    g["salva"] = {"class_type": "SaveGLB", "inputs": {"mesh": ["aplica", 0], "filename_prefix": prefixo}}
+    g["salva_cor"] = {"class_type": "SaveImage", "inputs": {"images": ["b_cor", 0], "filename_prefix": prefixo + "_albedo"}}
+    return g
+
+
 def gerar_openai(modelo_api, prompt, seed, tamanho="1024x1024", qualidade="medium",
                  fundo="auto", referencias=None, prefixo="nuvem"):
     """Geracao ou edicao pelo no de parceiro da OpenAI (GPT Image 2.5).
@@ -2067,6 +2202,154 @@ def _referencia_audio_ltx(g, modelo, positivo, negativo, p, caminho, forca):
     }
     return (["audio_identidade", 0], ["audio_identidade", 1],
             ["audio_identidade", 2])
+
+
+def gerar_video_ltx_dfr(prompt, seed, largura=1280, altura=704, duracao=5, imagem=None,
+                        com_audio=True, temporal=True, prefixo="video"):
+    """LTX-2.5 DFR, TRADUZIDO do template oficial video_ltx2_5_dfr_i2v (subgrafo
+    "Image to Video (LTX-2.5 DFR)"). Tres etapas:
+      1. meia resolucao, 8 passos: video, quadros-chave de detalhe (1/s) e audio juntos;
+      2. x2 no espaco: o latente de meia resolucao volta como guia e a IC-LoRA de
+         detalhe refaz em 3 passos;
+      3. (temporal) x2 no tempo, 24 -> 48 fps, 4 passos, com os quadros-chave como guias.
+    O audio que sai e o da etapa 2 (a 3 so o usa para atencao, como no template)."""
+    p = VIDEO_LTX
+    fps = p["fps"]
+    quadros = 1 + (int(round(duracao * fps)) // 8) * 8
+    w, h = int(largura) // 32 * 32, int(altura) // 32 * 32
+    vae = ["vae_v", 0]
+    g = {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "lora": {"class_type": "LoraLoaderModelOnly",
+                 "inputs": {"model": ["unet", 0], "lora_name": win(p["dfr_lora"]), "strength_model": 1.0}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": p["clip_type"], "device": "default"}},
+        "vae_v": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae_video"])}},
+        "vae_a": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae_audio"])}},
+        "up_esp": {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": win(p["upsampler"])}},
+        "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": prompt}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": ""}},
+        "cond": {"class_type": "LTXVConditioning",
+                 "inputs": {"positive": ["pos", 0], "negative": ["neg", 0], "frame_rate": float(fps)}},
+        "lat_v": {"class_type": "EmptyLTXVLatentVideo",
+                  "inputs": {"width": w // 2, "height": h // 2, "length": quadros, "batch_size": 1}},
+        "lat_a": {"class_type": "LTXVEmptyLatentAudio",
+                  "inputs": {"frames_number": quadros, "frame_rate": fps, "batch_size": 1, "audio_vae": ["vae_a", 0]}},
+    }
+    # Texto -> video: como no template, os LTXVImgToVideoInplace ficam no grafo com bypass
+    # (sem eles o LTXVAddGeneratedKeyframes da etapa 2 nao acha quadro livre e falha).
+    sem_imagem = False
+    bypass = imagem is None
+    if bypass:
+        g["img"] = {"class_type": "EmptyImage", "inputs": {"width": w, "height": h, "batch_size": 1, "color": 0}}
+    else:
+        g["img"] = {"class_type": "LoadImage", "inputs": {"image": imagem}}
+    if True:
+        g["img_cheia"] = {"class_type": "ResizeImageMaskNode",
+                          "inputs": {"input": ["img", 0], "resize_type": "scale dimensions",
+                                     "resize_type.width": w, "resize_type.height": h,
+                                     "resize_type.crop": "center", "scale_method": "lanczos"}}
+        g["img_peq"] = {"class_type": "ResizeImageMaskNode",
+                        "inputs": {"input": ["img_cheia", 0], "resize_type": "scale by multiplier",
+                                   "resize_type.multiplier": 0.25, "scale_method": "area"}}
+        g["img_pre"] = {"class_type": "LTXVPreprocess", "inputs": {"image": ["img_peq", 0], "img_compression": 18}}
+        g["i2v1"] = {"class_type": "LTXVImgToVideoInplace",
+                     "inputs": {"vae": vae, "image": ["img_pre", 0], "latent": ["lat_v", 0],
+                                "strength": 1.0, "bypass": bypass}}
+        ini1 = ["i2v1", 0]
+
+    def amostra(nome, modelo, pos, neg, latente, sigmas):
+        g[f"{nome}_guia"] = {"class_type": "CFGGuider",
+                             "inputs": {"model": modelo, "positive": pos, "negative": neg, "cfg": 1.0}}
+        g[f"{nome}_sig"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": sigmas}}
+        g[f"{nome}_amo"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}}
+        g[f"{nome}_ruido"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
+        g[f"{nome}_passo"] = {"class_type": "SamplerCustomAdvanced",
+                              "inputs": {"noise": [f"{nome}_ruido", 0], "guider": [f"{nome}_guia", 0],
+                                         "sampler": [f"{nome}_amo", 0], "sigmas": [f"{nome}_sig", 0],
+                                         "latent_image": latente}}
+        g[f"{nome}_sep"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": [f"{nome}_passo", 0]}}
+        return f"{nome}_sep"
+
+    # Etapa 1: meia resolucao, com os quadros-chave de detalhe.
+    g["kf1"] = {"class_type": "LTXVAddGeneratedKeyframes",
+                "inputs": {"positive": ["cond", 0], "negative": ["cond", 1], "vae": vae, "latent": ini1,
+                           "interval_frames": fps, "frame_indices": ""}}
+    g["av1"] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": ["kf1", 2], "audio_latent": ["lat_a", 0]}}
+    s1 = amostra("e1", ["unet", 0], ["kf1", 0], ["kf1", 1], ["av1", 0], p["dfr_sigmas_1"])
+
+    # Etapa 2: x2 no espaco, o latente pequeno como guia, IC-LoRA de detalhe.
+    g["sep1"] = {"class_type": "LTXVSeparateGeneratedKeyframes",
+                 "inputs": {"positive": ["kf1", 0], "negative": ["kf1", 1], "latent": [s1, 0],
+                            "keyframes_to_batch": False}}
+    g["up_v"] = {"class_type": "LTXVLatentUpsampler",
+                 "inputs": {"samples": ["sep1", 2], "upscale_model": ["up_esp", 0], "vae": vae}}
+    g["up_kf"] = {"class_type": "LTXVLatentUpsampler",
+                  "inputs": {"samples": ["sep1", 3], "upscale_model": ["up_esp", 0], "vae": vae}}
+    lat2 = ["up_v", 0]
+    if not sem_imagem:
+        g["i2v2"] = {"class_type": "LTXVImgToVideoInplace",
+                     "inputs": {"vae": vae, "image": ["img_peq", 0], "latent": lat2, "strength": 1.0, "bypass": bypass}}
+        lat2 = ["i2v2", 0]
+    g["kf2"] = {"class_type": "LTXVAddGeneratedKeyframes",
+                "inputs": {"positive": ["sep1", 0], "negative": ["sep1", 1], "vae": vae, "latent": lat2,
+                           "keyframes": ["up_kf", 0], "interval_frames": fps, "frame_indices": ""}}
+    g["guia2"] = {"class_type": "LTXVAddLatentGuide",
+                  "inputs": {"positive": ["kf2", 0], "negative": ["kf2", 1], "vae": vae, "latent": ["kf2", 2],
+                             "guiding_latent": ["sep1", 2], "latent_idx": 0, "strength": 1.0}}
+    g["av2"] = {"class_type": "LTXVConcatAVLatent",
+                "inputs": {"video_latent": ["guia2", 2], "audio_latent": [s1, 1]}}
+    s2 = amostra("e2", ["lora", 0], ["guia2", 0], ["guia2", 1], ["av2", 0], p["dfr_sigmas_2"])
+    g["sep2"] = {"class_type": "LTXVSeparateGeneratedKeyframes",
+                 "inputs": {"positive": ["guia2", 0], "negative": ["guia2", 1], "latent": [s2, 0],
+                            "keyframes_to_batch": False}}
+    g["corta2"] = {"class_type": "LTXVCropGuides",
+                   "inputs": {"positive": ["sep2", 0], "negative": ["sep2", 1], "latent": ["sep2", 2]}}
+    final, fps_saida = ["corta2", 2], fps
+
+    if temporal:
+        # Etapa 3: x2 no tempo (241 quadros a 48 fps), quadros-chave da etapa 2 como guias.
+        g["up_tmp"] = {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": win(p["dfr_temporal"])}}
+        g["up_t"] = {"class_type": "LTXVLatentUpsampler",
+                     "inputs": {"samples": ["corta2", 2], "upscale_model": ["up_tmp", 0], "vae": vae}}
+        lat3 = ["up_t", 0]
+        if not sem_imagem:
+            g["i2v3"] = {"class_type": "LTXVImgToVideoInplace",
+                         "inputs": {"vae": vae, "image": ["img_peq", 0], "latent": lat3, "strength": 1.0, "bypass": bypass}}
+            lat3 = ["i2v3", 0]
+        g["guias3"] = {"class_type": "LTXVGeneratedKeyframesToGuides",
+                       "inputs": {"positive": ["corta2", 0], "negative": ["corta2", 1], "vae": vae, "latent": lat3,
+                                  "keyframes": ["sep2", 3], "strength": p["dfr_forca_guias"],
+                                  "override_frame_indices": ""}}
+        g["kf3"] = {"class_type": "LTXVAddGeneratedKeyframes",
+                    "inputs": {"positive": ["guias3", 0], "negative": ["guias3", 1], "vae": vae,
+                               "latent": ["guias3", 2], "keyframes": lat3, "interval_frames": fps,
+                               "frame_indices": ""}}
+        g["cond3"] = {"class_type": "LTXVConditioning",
+                      "inputs": {"positive": ["kf3", 0], "negative": ["kf3", 1], "frame_rate": float(fps * 2)}}
+        g["som_fixo"] = {"class_type": "LTXVFreezeLatent", "inputs": {"latent": [s2, 1]}}
+        g["av3"] = {"class_type": "LTXVConcatAVLatent",
+                    "inputs": {"video_latent": ["kf3", 2], "audio_latent": ["som_fixo", 0]}}
+        s3 = amostra("e3", ["lora", 0], ["cond3", 0], ["cond3", 1], ["av3", 0], p["dfr_sigmas_3"])
+        g["sep3"] = {"class_type": "LTXVSeparateGeneratedKeyframes",
+                     "inputs": {"positive": ["kf3", 0], "negative": ["kf3", 1], "latent": [s3, 0],
+                                "keyframes_to_batch": False}}
+        g["corta3"] = {"class_type": "LTXVCropGuides",
+                       "inputs": {"positive": ["sep3", 0], "negative": ["sep3", 1], "latent": ["sep3", 2]}}
+        final, fps_saida = ["corta3", 2], fps * 2
+
+    lad = p["decode_ladrilho"]
+    g["decodifica"] = {"class_type": "VAEDecodeTiled",
+                       "inputs": {"samples": final, "vae": vae, "tile_size": lad[0], "overlap": lad[1],
+                                  "temporal_size": lad[2], "temporal_overlap": lad[3]}}
+    video = {"images": ["decodifica", 0], "fps": float(fps_saida)}
+    if com_audio:
+        g["som"] = {"class_type": "LTXVAudioVAEDecode", "inputs": {"samples": [s2, 1], "audio_vae": ["vae_a", 0]}}
+        video["audio"] = ["som", 0]
+    g["monta"] = {"class_type": "CreateVideo", "inputs": video}
+    g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
+                                                        "format": "auto", "codec": "auto"}}
+    return g
 
 
 def gerar_video_ltx(prompt, seed, largura=1280, altura=720, duracao=5,
@@ -4375,6 +4658,50 @@ def gerar_video_minimax(prompt, seed, largura, altura, duracao, imagem=None,
     return g
 
 
+def gerar_video_minimax_pose(prompt, seed, largura, altura, duracao, video_controle, referencias=(),
+                             turbo=True, com_audio=True, prefixo="video"):
+    """MiniMax H3 com o movimento de um video (template video_minimax_h3_fun_controlnet_union):
+    o SDPose desenha o esqueleto de cada pessoa do `video_controle` e o Fun ControlNet-Union
+    faz o ref2va seguir esse movimento. `referencias` (opcional) fixam rosto, roupa ou lugar."""
+    from presets import VIDEO_MINIMAX as p
+    g = gerar_video_minimax_ref(prompt, seed, largura, altura, duracao, list(referencias) or ["_"],
+                                turbo=turbo, com_audio=com_audio, prefixo=prefixo)
+    if not referencias:
+        # Sem imagem: texto + movimento (como o template, com os ref_* vazios).
+        g.pop("ref1")
+        g["prep"]["inputs"].pop("ref_images.ref_image_1")
+        g["prep"]["inputs"]["prompt"] = prompt
+    g.update({
+        "ctrl_video": {"class_type": "LoadVideo", "inputs": {"file": video_controle}},
+        "ctrl_partes": {"class_type": "GetVideoComponents", "inputs": {"video": ["ctrl_video", 0]}},
+        "ctrl_esc": {"class_type": "ResizeImageMaskNode",
+                     "inputs": {"input": ["ctrl_partes", 0], "resize_type": "scale longer dimension",
+                                "resize_type.longer_size": 1024, "scale_method": "lanczos"}},
+        "pose_modelo": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": win(p["sdpose"])}},
+        "detector": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["detector"]), "weight_dtype": "default"}},
+        "pessoas": {"class_type": "RTDETR_detect",
+                    "inputs": {"model": ["detector", 0], "image": ["ctrl_esc", 0], "threshold": 0.5,
+                               "class_name": "person", "max_detections": 2}},
+        "pontos": {"class_type": "SDPoseKeypointExtractor",
+                   "inputs": {"model": ["pose_modelo", 0], "vae": ["pose_modelo", 2], "image": ["ctrl_esc", 0],
+                              "bboxes": ["pessoas", 0], "batch_size": 16}},
+        "esqueleto": {"class_type": "SDPoseDrawKeypoints",
+                      "inputs": {"keypoints": ["pontos", 0], "draw_body": True, "draw_hands": True, "draw_face": True,
+                                 "draw_feet": True, "stick_width": 4, "face_point_size": 2, "score_threshold": 0.5,
+                                 "draw_head": True}},
+        "ctrl_patch": {"class_type": "ModelPatchLoader", "inputs": {"name": win(p["controlnet"])}},
+    })
+    # O ControlNet entra sobre o modelo ja com as LoRAs (como no template: switch -> ControlNet).
+    modelo = g["guia"]["inputs"]["model"]
+    g["controle"] = {"class_type": "MiniMaxH3FunControlNetApply",
+                     "inputs": {"model": modelo, "model_patch": ["ctrl_patch", 0], "vae": ["vae_v", 0],
+                                "control_video": ["esqueleto", 0], "strength": p["forca_controle"],
+                                "start_percent": 0.0, "end_percent": 1.0}}
+    g["guia"]["inputs"]["model"] = ["controle", 0]
+    g["sigmas"]["inputs"]["model"] = ["controle", 0]
+    return g
+
+
 def gerar_video_minimax_ref(prompt, seed, largura, altura, duracao, referencias, turbo=True,
                             estilo="", com_audio=True, prefixo="video"):
     """MiniMax H3 local, referencias -> video (ref2va), como o template oficial
@@ -4942,6 +5269,117 @@ def _grafo_ming(p, prompt, seed, prefixo, largura, altura, lote=1):
         "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
         "salva": {"class_type": "SaveImage", "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}},
     }
+
+
+def _grafo_ideogram46(p, prompt, seed, prefixo, largura=0, altura=0, refs=None):
+    """Ideogram 4.6 Dev (ComfyUI 0.48+), como os templates oficiais
+    image_ideogram_4_6_text_to_image e image_ideogram_4_6_image_edit.
+
+    Sem `refs`: canvas de `megapixels` na proporcao pedida. Com `refs`: a imagem 1 vai a
+    `megapixels` (multiplo de 32), entra no ReferenceMultiLatent com as outras, e o
+    Ideogram46Snapback devolve os pixels originais onde nada mudou."""
+    g = {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader",
+                 "inputs": {"clip_name": win(p["clip"]), "type": "ideogram4", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+        "lora": {"class_type": "LoraLoader",
+                 "inputs": {"model": ["unet", 0], "clip": ["clip", 0], "lora_name": win(p["lora_magic"]),
+                            "strength_model": 0.0, "strength_clip": 1.0}},
+    }
+    magia = {"clip": ["lora", 1], "prompt": prompt, "seed": seed % 2**32, "max_length": 8192,
+             "temperature": 0.7, "top_k": 20, "top_p": 0.8}
+    if refs:
+        for i, nome in enumerate(refs):
+            g[f"ref{i}"] = {"class_type": "LoadImage", "inputs": {"image": nome}}
+        g["esc_mp"] = {"class_type": "ResizeImageMaskNode",
+                       "inputs": {"input": ["ref0", 0], "resize_type": "scale total pixels",
+                                  "resize_type.megapixels": p["megapixels"], "scale_method": "area"}}
+        g["esc_m"] = {"class_type": "ResizeImageMaskNode",
+                      "inputs": {"input": ["esc_mp", 0], "resize_type": "stretch to multiple",
+                                 "resize_type.multiple": 32, "scale_method": "lanczos"}}
+        g["medida"] = {"class_type": "GetImageSize", "inputs": {"image": ["esc_m", 0]}}
+        largura, altura = ["medida", 0], ["medida", 1]
+        imagens = [["esc_m", 0]] + [[f"ref{i}", 0] for i in range(1, len(refs))]
+        for i, img in enumerate(imagens):
+            magia[f"images.image{i + 1}"] = img
+    else:
+        largura, altura = _ph3_canvas(f"{largura}x{altura}", p["megapixels"])
+    magia.update(width=largura, height=altura)
+    g["magia"] = {"class_type": "Ideogram46MagicPrompt", "inputs": magia}
+    g["pos"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": ["magia", 0]}}
+    if refs:
+        ref_lat = {"positive": ["pos", 0], "vae": ["vae", 0], "resolution": "keep resolution"}
+        for i, img in enumerate(imagens):
+            ref_lat[f"images.image{i}"] = img
+        g["refs"] = {"class_type": "ReferenceMultiLatent", "inputs": ref_lat}
+        cond, latente = ["refs", 0], ["refs", 2]
+    else:
+        g["latente"] = {"class_type": "EmptyFlux2LatentImage",
+                        "inputs": {"width": largura, "height": altura, "batch_size": 1}}
+        cond, latente = ["pos", 0], ["latente", 0]
+    g.update({
+        "guia": {"class_type": "BasicGuider", "inputs": {"model": ["unet", 0], "conditioning": cond}},
+        "sigmas": {"class_type": "Ideogram4Scheduler",
+                   "inputs": {"steps": p["steps"], "width": largura, "height": altura,
+                              "mu": p["mu"], "std": p["std"], "alpha": p["alpha"]}},
+        "amostrador": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": p["sampler"]}},
+        "ruido": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+        "amostra": {"class_type": "SamplerCustomAdvanced",
+                    "inputs": {"noise": ["ruido", 0], "guider": ["guia", 0], "sampler": ["amostrador", 0],
+                               "sigmas": ["sigmas", 0], "latent_image": latente}},
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
+    })
+    final = ["decodifica", 0]
+    if refs:
+        g["volta"] = {"class_type": "Ideogram46Snapback",
+                      "inputs": {"image": ["decodifica", 0], "reference": ["esc_m", 0], "change_threshold": 15.0,
+                                 "blur": 8.0, "feather": 60.0, "shade_match": True}}
+        final = ["volta", 0]
+    g["salva"] = {"class_type": "SaveImage", "inputs": {"images": final, "filename_prefix": prefixo}}
+    return g
+
+
+def editar_ideogram46(prompt, refs, seed, prefixo="saida"):
+    """Ideogram 4.6 Dev, edicao: `refs` na pasta de entrada (a primeira e a editada)."""
+    return _grafo_ideogram46(SIMPLE["ideogram46dev"], prompt, seed, prefixo, refs=list(refs))
+
+
+def editar_ming(prompt, refs, seed, prefixo="saida"):
+    """Ming-Image 0.2 Design, edicao (subgrafo do template image_ming_image_01_design_image_edit)."""
+    p = SIMPLE["ming"]
+    g = {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": win(p["unet"]), "weight_dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": win(p["clip"]), "type": "qwen_image", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": win(p["vae"])}},
+    }
+    for i, nome in enumerate(refs):
+        g[f"ref{i}"] = {"class_type": "LoadImage", "inputs": {"image": nome}}
+    g["esc"] = {"class_type": "ResizeImageMaskNode",
+                "inputs": {"input": ["ref0", 0], "resize_type": "scale total pixels",
+                           "resize_type.megapixels": 1.0, "scale_method": "area"}}
+    g["medida"] = {"class_type": "GetImageSize", "inputs": {"image": ["esc", 0]}}
+    texto = {"clip": ["clip", 0], "prompt": prompt, "vae": ["vae", 0], "images.image_1": ["ref0", 0]}
+    for i in range(1, len(refs)):
+        texto[f"images.image_{i + 1}"] = [f"ref{i}", 0]
+    g.update({
+        "pos": {"class_type": "TextEncodeMingImageEdit", "inputs": texto},
+        "atencao": {"class_type": "ModelAttentionBackend", "inputs": {"model": ["unet", 0], "attention": "comfy kitchen attention"}},
+        "shift": {"class_type": "ModelSamplingFlux", "inputs": {"model": ["atencao", 0], "max_shift": 1.15, "base_shift": 0.5,
+                                                               "width": ["medida", 0], "height": ["medida", 1]}},
+        "guia": {"class_type": "BasicGuider", "inputs": {"model": ["shift", 0], "conditioning": ["pos", 0]}},
+        "passos": {"class_type": "BasicScheduler", "inputs": {"model": ["shift", 0], "scheduler": "simple",
+                                                             "steps": p["steps"], "denoise": 1.0}},
+        "amostrador": {"class_type": "SamplerLCM", "inputs": {"s_noise": 1.02, "s_noise_end": 1.0, "noise_clip_std": 0.0}},
+        "ruido": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+        "latente": {"class_type": "EmptyLatentImage", "inputs": {"width": ["medida", 0], "height": ["medida", 1], "batch_size": 1}},
+        "amostra": {"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": ["ruido", 0], "guider": ["guia", 0], "sampler": ["amostrador", 0], "sigmas": ["passos", 0],
+            "latent_image": ["latente", 0]}},
+        "decodifica": {"class_type": "VAEDecode", "inputs": {"samples": ["amostra", 0], "vae": ["vae", 0]}},
+        "salva": {"class_type": "SaveImage", "inputs": {"images": ["decodifica", 0], "filename_prefix": prefixo}},
+    })
+    return g
 
 
 def relayvsr_video(entrada, fator=2, seed=42, segundos=5.0, prefixo="editor/video_relayvsr"):

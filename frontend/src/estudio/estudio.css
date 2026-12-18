@@ -3324,11 +3324,11 @@ span.hf-erro { display: inline-flex; vertical-align: middle; }
 /* Tablet: lista de looks em 5 colunas (antes 3 miniaturas enormes). */
 @media (min-width: 721px) and (max-width: 1024px) { .hf-aba.hf-img .hf-img-esq .hf-looks-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* Cinema Studio: as areas nomeadas (esq/palco/dir/planos/rodape) ficavam em 3 colunas; em tela estreita empilham. */
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
   .hf-cin-grade { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'palco' 'esq' 'dir' 'planos' 'rodape'; }
   .hf-cin-grade .hf-cin-palco { height: 45vh; min-height: 260px; }
 }
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
   .hf-cin-grade { grid-template-areas: none; }
   .hf-cin-grade > *, .hf-cin-centro > * { grid-area: auto; grid-column: 1; grid-row: auto; min-width: 0; }
   .hf-cin-esq { order: 1; }
@@ -3667,3 +3667,182 @@ span.hf-erro { display: inline-flex; vertical-align: middle; }
 .hf-lora-gatilhos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .hf-lora-gatilhos small { width: 100%; }
 .hf-lora-gatilhos .hf-botao-sec { padding: 4px 10px; font-size: 12.5px; }
+
+/* ===== Revisão de interface 18/12/2026 =====
+   Correções dos ajustes recentes que quebravam o celular, o Cinema Studio e a
+   caixa de envio de fotos. Ficam no fim para vencer as regras antigas que
+   reabriam os mesmos problemas em cada rodada de ajustes. */
+
+/* O botão Studios, quando está com o Cinema Studio aberto, cabe com o nome
+   inteiro na barra de 208 px (antes virava "Cinema Stu…"). */
+.hf-lat-nav button:has(.hf-est-seta) { gap: 8px; padding-left: 10px; padding-right: 8px; font-size: 14px; }
+
+/* Caixa de envio: o slot vazio usa a largura disponível; só a miniatura já
+   enviada continua pequena. O texto não é mais espremido em 58 px. */
+.hf-edt .hf-img-dir .hf-slots { flex-wrap: wrap; }
+.hf-edt .hf-img-dir .hf-slot:not([data-cheio='true']) {
+  flex: 1 1 100%; width: 100%; height: auto; min-height: 64px; aspect-ratio: auto;
+}
+.hf-edt .hf-img-dir .hf-slot:not([data-cheio='true']) > span {
+  height: auto; min-height: 64px; flex-wrap: wrap; gap: 2px 7px; padding: 8px 10px; line-height: 1.3;
+}
+.hf-cin-esq .hf-cast .hf-slot:not([data-cheio='true']) {
+  flex: 1 1 100%; width: 100%; height: auto; min-height: 64px;
+}
+.hf-cin-esq .hf-cast .hf-slot:not([data-cheio='true']) > span { line-height: 1.3; text-align: center; }
+
+/* Cinema Studio no desktop: Model/LoRA, ajustes e Generate numa linha própria,
+   entre a cena e a Shot list. Antes esse rodapé dividia a área da lista e
+   cobria os cartões de Shot (6 cruzamentos em 1366 px, 8 em 1280 px). */
+@media (min-width: 1181px) {
+  .hf-cin-grade {
+    grid-template-areas: 'esq palco dir' 'rodape rodape rodape' 'planos planos planos';
+  }
+  .hf-cin-rodape {
+    grid-area: rodape; justify-self: stretch; align-self: stretch; position: static; z-index: auto;
+    margin: 0; padding: 14px 16px; max-width: none;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+    background: var(--hf-cartao); border: 1px solid var(--hf-linha); border-radius: 16px;
+  }
+  .hf-cin-rodape .hf-cinema-rodape {
+    flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px;
+  }
+  .hf-cin-rodape .hf-cin-modelo {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    align-items: start; gap: 12px; flex: 1 1 340px; width: auto; min-width: 0;
+  }
+  .hf-cin-rodape .hf-cin-modelo > .hf-campo { width: 100%; margin: 0; }
+  .hf-cin-rodape .hf-cin-modelo select { width: 100%; }
+  .hf-cin-rodape .hf-gerar { margin-left: auto; width: auto; min-height: 44px; padding: 0 20px; }
+  .hf-cin-planos-topo { padding-right: 0; padding-bottom: 0; min-height: 0; }
+}
+
+/* No celular: navegação com nomes numa faixa própria, sem disputar espaço com
+   as ações do topo. O topo deixa de flutuar por cima da barra lateral e o
+   aviso do ComfyUI pode quebrar em linhas em vez de ser cortado. */
+@media (max-width: 720px) {
+  .hf-lateral { padding: 8px 10px; gap: 8px; min-height: 60px; }
+  .hf-lateral .hf-marca { flex: none; }
+  .hf-lat-nav { flex: 1 1 auto; min-width: 0; gap: 4px; }
+  .hf-lat-nav button {
+    flex: 0 0 auto; width: auto; min-height: 44px; padding: 8px 11px;
+    justify-content: flex-start; gap: 7px; font-size: 14px;
+  }
+  .hf-lat-rotulo { display: inline; flex: none; }
+  .hf-topo.hf-topo-direita,
+  .hf-principal:has(> .hf-aviso-comfy) > .hf-topo.hf-topo-direita {
+    position: static; inset: auto; width: auto; height: auto; min-height: 0; z-index: auto;
+    padding: 8px 12px 0; align-items: center; overflow: visible;
+  }
+  .hf-topo.hf-topo-direita > .hf-direita { margin: 0; gap: 8px; align-self: center; }
+  .hf-aviso-comfy {
+    position: static; height: auto; min-height: 28px; padding: 6px 12px;
+    font-size: 12.5px; line-height: 1.35; white-space: normal; overflow: visible;
+    text-align: center; flex-wrap: wrap;
+  }
+}
+
+/* Cinema no celular/tablet: os ajustes e o Generate ficam antes da Shot list
+   (a pessoa prepara a cena e gera sem ter de passar primeiro por todos os cartões). */
+@media (max-width: 1180px) {
+  .hf-cin-rodape { order: 4; justify-self: stretch; }
+  .hf-cin-planos { order: 5; }
+}
+
+/* Image em tablet/celular: prompt e Generate primeiro; depois o painel de
+   criação, o palco, os recentes e só no fim a galeria de looks. Antes o
+   catálogo de looks empurrava o botão para y=1352 em 1024 px. */
+@media (max-width: 1024px) {
+  .hf-aba.hf-img-home { display: flex; flex-direction: column; gap: 16px; }
+  .hf-img-home > .hf-img-grade { display: contents; }
+  .hf-img-home .hf-img-grade > .hf-img-centro { display: contents; }
+  .hf-img-home > .hf-titulo-pag { order: 0; }
+  .hf-img-home .hf-img-prompt { order: 1; }
+  .hf-img-home .hf-img-dir { order: 2; }
+  .hf-img-home .hf-img-palco { order: 3; }
+  .hf-img-home .hf-img-nav { order: 4; }
+  .hf-img-home > .hf-img-recentes { order: 5; margin-top: 0; }
+  .hf-img-home .hf-img-esq { order: 6; }
+  .hf-img-home .hf-img-dir { height: auto; min-height: 0; max-height: none; overflow: visible; }
+  .hf-img-home .hf-img-esq { height: auto; min-height: 0; max-height: none; overflow: visible; }
+}
+
+@media (max-width: 720px) {
+  .hf-img-home .hf-img-faixa { columns: 2 120px; column-gap: 8px; }
+  .hf-img-home .hf-img-faixa > .hf-img-faixa-item { margin-bottom: 8px; }
+}
+
+/* Edit em tablet/celular: o seletor de ferramenta fica no topo; o painel da
+   ferramenta escolhida (upload + ajustes) vem antes do palco e a galeria de
+   ferramentas com exemplos fica no fim, como catálogo. */
+.hf-edt-mobile-tools { display: none; }
+@media (max-width: 1024px) {
+  .hf-edt-mobile-tools {
+    display: block; margin: 0 0 14px; padding: 10px 12px;
+    background: var(--hf-cartao); border: 1px solid var(--hf-linha); border-radius: 14px;
+  }
+  .hf-edt-mobile-tools .hf-campo { margin: 0; }
+  .hf-edt-mobile-tools .hf-select { width: 100%; }
+  .hf-edt-grade > .hf-edt-dir { order: 1; }
+  .hf-edt-grade > .hf-edt-centro { order: 2; }
+  .hf-edt-grade > .hf-edt-esq { order: 3; }
+}
+
+/* Assets: busca e ordenação em largura inteira; filtros quebram em duas linhas
+   em vez de esconder opções fora da tela. No celular a biblioteca vira duas
+   colunas e carrega em lotes (o botão "Show more" fica no fim do mosaico). */
+.hf-ast-mais {
+  column-span: all; -webkit-column-span: all; width: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 0 2px; break-inside: avoid;
+}
+.hf-ast-mais small { color: var(--hf-apagado); }
+@media (max-width: 720px) {
+  .hf-ast-ferramentas { flex-wrap: wrap; align-items: stretch; gap: 8px; }
+  .hf-ast-ferramentas .hf-vfx-busca { flex: 1 1 100%; width: 100%; }
+  .hf-ast-ferramentas .hf-select { flex: 1 1 100%; width: 100%; }
+  .hf-ast-filtros { flex-wrap: wrap; overflow: visible; }
+  .hf-ast-mosaico { columns: 2 120px; column-gap: 8px; }
+  .hf-ast-item { margin-bottom: 8px; }
+  .hf-ast-rodape { gap: 4px; padding: 16px 6px 4px; }
+  .hf-ast-rodape i { font-size: 12px; padding: 2px 4px; }
+  .hf-ast-audio small { display: none; }
+}
+
+/* Genjutsu: a foto continua aparecendo, mas o texto fica sobre um degradê
+   escuro consistente em toda a base do cartão. O degradê antigo só escurecia
+   a esquerda e deixava os dizeres sumirem em fotos claras. */
+.hf-gj-cartao::before {
+  background:
+    linear-gradient(180deg, rgba(17, 12, 21, 0) 20%, rgba(17, 12, 21, .68) 62%, rgba(17, 12, 21, .95) 100%),
+    linear-gradient(90deg, rgba(17, 12, 21, .88) 0%, rgba(17, 12, 21, .58) 44%, rgba(17, 12, 21, 0) 86%);
+}
+.hf-gj-escolher b, .hf-gj-escolher .hf-gj-faz, .hf-gj-onde-cartao { text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
+
+/* Alvos de ação sobre as miniaturas: 32 px no desktop e 36 px no toque. */
+.hf-faixa-midia .hf-acoes-topo .hf-icone { width: 32px; height: 32px; }
+@media (max-width: 720px) {
+  .hf-faixa-midia .hf-acoes-topo .hf-icone { width: 36px; height: 36px; }
+}
+
+/* Piso de 12 px para os últimos selos/legendas que estavam em 9,5–11 px. */
+.hf-selo-neon, .hf-vfx-cartao .hf-selo-neon, .hf-m3d-modelo i, .hf-m3d-chave small,
+.hf-m3d-lista-ajustes i, .hf-m3d-historico small, .hf-gj-opc small.hf-dica,
+.hf-dub-modelos i, .hf-editar-grupo[data-grupo='Tools'] .hf-ferramenta span,
+.hf-est2-grade[data-estilo='compacto'] .hf-est2-selo, .hf-versao-mini small,
+.hf-lat-nav sup { font-size: 12px; }
+
+/* Aviso inicial do VFX: resumo curto e o restante recolhido; o diálogo não
+   recebe mais foco no botão do rodapé (que rolava o texto para o meio). */
+.hf-aviso-janela:focus { outline: none; }
+.hf-aviso-resumo { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: #D8D2DF; }
+.hf-aviso-detalhes { margin-top: 12px; border-top: 1px solid var(--hf-linha); padding-top: 10px; }
+.hf-aviso-detalhes summary { cursor: pointer; color: var(--hf-neon); font-size: 14px; font-weight: 600; padding: 4px 0; }
+.hf-aviso-detalhes[open] summary { margin-bottom: 8px; }
+.hf-aviso-detalhes h3 { margin-top: 12px; }
+@media (max-width: 720px) {
+  .hf-aviso-fundo { padding: 10px; }
+  .hf-aviso-janela { padding: 16px; max-height: calc(100dvh - 20px); }
+  .hf-aviso-janela .hf-linha-controles { gap: 10px; }
+  .hf-aviso-janela .hf-gerar { min-height: 44px; width: 100%; justify-content: center; }
+}

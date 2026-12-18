@@ -102,11 +102,19 @@ REQ = {
     "kandinsky5i": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": "Estimated from the files (not run here)."},
     # Medido em 22/09/2026 antes de ser removido: 121 s para 5 s em 1280x704,
     # pico ~15,2 GB; 15 s coube no limite (~15,1 GB).
+    "ultratex": {"vram_min": 16, "vram_rec": 24, "ram_min": 32,
+                 "medido": "Not measured yet: estimated from the file sizes (FLUX.2 Klein base 9B)."},
+    "h3troca": {"vram_min": 16, "vram_rec": 24, "ram_min": 64,
+                "medido": "Not measured yet: estimated from the file sizes (MiniMax H3 Image)."},
+    "rmbg3": {"vram_min": 12, "vram_rec": 16, "ram_min": 32,
+              "medido": "Not measured yet: estimated from the file sizes (FIBO 2 base)."},
     "fasth3_ref": {"vram_min": 16, "vram_rec": 24, "ram_min": 64,
                    "medido": "Not measured yet: same size as FastH3, so expected to fit like it."},
     "fasth3": {"vram_min": 16, "vram_rec": 24, "ram_min": 64, "medido": M16 + " 5 s in about 2 min; 15 s fits at the limit.",
                "nota_limitado": "Fits on 16 GB at the limit: close other programs."},
     "mage": {"vram_min": 8, "vram_rec": 12, "ram_min": 16, "medido": M16},
+    "ideogram46": {"vram_min": 16, "vram_rec": 16, "ram_min": 48,
+                   "medido": "Not measured yet: estimated from the file sizes."},
     "ideogram4": {"vram_min": 16, "vram_rec": 16, "ram_min": 48, "medido": M16},
     "upscale": {"vram_min": 8, "vram_rec": 12, "ram_min": 16, "medido": M16},
     "minimax_h3": {"vram_min": 16, "vram_rec": 32, "ram_min": 64,
@@ -157,7 +165,9 @@ pacote("ltx25", "LTX 2.5 Video", "video",
           ("LoRA-Slow-Motion-Control", "ltx-2.5-22b-lora-slow-motion-control-1.0", "Slow Motion Control")]],
     # O LTXVLoadConditioning le da pasta "embeddings", nao de loras.
     ("embeddings", "LTX/2.5/ltx-2.5-22b-ic-lora-sdr-to-hdr-scene-emb.safetensors", "Lightricks/LTX-2.5-22b-IC-LoRA-SDR-To-HDR", "ltx-2.5-22b-ic-lora-sdr-to-hdr-scene-emb.safetensors", True, "SDR to HDR (scene embedding)"),
-    ("loras", "LTX/2.5/LTX-2.5-Licon-MSR-V1.safetensors", "LiconStudio/LTX-2.5-Multiple-Subject-Reference", "LTX-2.5-Licon-MSR-V1.safetensors", True, "Multi-subject reference (MSR)"),
+    ("loras", "LTX/2.5/LTX-2.5-Licon-MSR-V1.safetensors", "LiconStudio/LTX-2.5-Multiple-Subject-Reference", "LTX-2.5-Licon-MSR-V1.safetensors", True, "Multi-subject reference (MSR)"),    # Qualidade DFR (template video_ltx2_5_dfr_i2v): usa a IC-LoRA Pixel Spatial Upscaler acima;
+    # o upscaler temporal so serve aos 48 fps.
+    ("latent_upscale_models", "LTX/2.5/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors", L25, "latent_upscale_models/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors", True, "DFR quality · temporal upscaler x2 (48 fps)"),
 ])
 
 # A mesma geracao do LTX 2.5 para placas AMD (ZLUDA/ROCm) e de 12 GB: os arquivos int8
@@ -342,11 +352,21 @@ pacote("sensenova", "SenseNova U1.6", "imagem",
 
 MI = "Comfy-Org/Ming-Image"
 pacote("ming", "Ming-Image 0.2 Design", "imagem",
-       "Ming-Image 0.2 Design (inclusionAI): images for design work, posters and layouts with text. Not tested in EasyComfee yet.",
-       16, ["image Ming-Image"], [
+       "Ming-Image 0.2 Design (inclusionAI): images for design work, posters and layouts with text, and image edit. Needs ComfyUI 0.48.",
+       16, ["image Ming-Image", "edit Ming-Image"], [
     ("diffusion_models", "Ming/ming_image_0.2_design_int8_convrot.safetensors", MI, "diffusion_models/ming_image_0.2_design_int8_convrot.safetensors", False, "Ming-Image 0.2 Design (int8)"),
     ("text_encoders", "Ming/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors", MI, "text_encoders/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors", False, "Ling mini 2.0 text encoder (int8)"),
     ("vae", "Ming/ming_image_vae_bf16.safetensors", MI, "vae/ming_image_vae_bf16.safetensors", False, "Ming-Image VAE"),
+])
+
+I46 = "ideogram-ai/Ideogram-4.6-dev-Comfy"
+pacote("ideogram46", "Ideogram 4.6 Dev (open weights)", "imagem",
+       "Ideogram 4.6 local: posters, typography and design, text to image and image edit. Non-commercial license; the download may ask you to accept it on Hugging Face. Needs ComfyUI 0.48.",
+       16, ["image Ideogram 4.6", "edit Ideogram 4.6"], [
+    ("diffusion_models", "Ideogram46/ideogram_4.6_int8_convrot.safetensors", I46, "diffusion_models/ideogram_4.6_int8_convrot.safetensors", False, "Ideogram 4.6 Dev (int8)"),
+    ("loras", "Ideogram46/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", I46, "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", False, "Magic Prompt LoRA"),
+    ("text_encoders", "Qwen/qwen3vl_8b_int8_convrot.safetensors", "Comfy-Org/Qwen3-VL", "text_encoders/qwen3vl_8b_int8_convrot.safetensors", False, "Qwen3-VL 8B (int8)"),
+    ("vae", "Flux2/flux2-vae.safetensors", "Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors", False, "FLUX 2 VAE"),
 ])
 
 RV = "Comfy-Org/RelayVSR"
@@ -441,7 +461,11 @@ pacote("minimax_h3", "MiniMax H3 Video", "video",
     ("diffusion_models", "Minimax/minimax_h3_ref2va_pruned_int8_convrot.safetensors", MH, "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", True, "References mode · model (int8)"),
     ("loras", "Minimax/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", MH, "loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", True, "References mode · Cinematic (4 steps)"),
     ("loras", "Minimax/pika_h3_flex_ref2va_v1_avg_rank_55_bf16.safetensors", "Kijai/MiniMax-H3_comfy", "loras/Pika/pika_h3_flex_ref2va_v1_avg_rank_55_bf16.safetensors", True, "References mode · Pika Flex"),
-    ("loras", "Minimax/minimax_h3_singularity_v2_lora_avg_rank_351_bf16.safetensors", "Kijai/MiniMax-H3-experimental", "loras/minimax_h3_singularity_v2_lora_avg_rank_351_bf16.safetensors", True, "References mode · Singularity V2 style"),
+    ("loras", "Minimax/minimax_h3_singularity_v2_lora_avg_rank_351_bf16.safetensors", "Kijai/MiniMax-H3-experimental", "loras/minimax_h3_singularity_v2_lora_avg_rank_351_bf16.safetensors", True, "References mode · Singularity V2 style"),    # Motion from a video (template video_minimax_h3_fun_controlnet_union): usa o ref2va e o turbo
+    # de 4 passos acima, mais o ControlNet-Union e o SDPose (pose) com o detector de pessoas.
+    ("model_patches", "MiniMaxH3/minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors", MH, "model_patches/minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors", True, "Motion from a video · Fun ControlNet-Union"),
+    ("checkpoints", "SDPose/sdpose_wholebody_fp16.safetensors", "Comfy-Org/SDPose", "checkpoints/sdpose_wholebody_fp16.safetensors", True, "Motion from a video · SDPose (body pose)"),
+    ("diffusion_models", "rt_detr_v4-x-hgnet_fp32.safetensors", "Comfy-Org/SDPose", "diffusion_models/rt_detr_v4-x-hgnet_fp32.safetensors", True, "Motion from a video · person detector"),
 ])
 
 pacote("h3_swap", "MiniMax H3 Character Swap", "video",
@@ -556,6 +580,37 @@ pacote("fasth3_ref", "FastH3 OmniRef (references to video)", "video",
     ("text_encoders", "Qwen/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", MH, "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", False, "Qwen3-VL 32B (nvfp4)"),
     ("vae", "Minimax/minimax_h3_video_vae_int8_convrot.safetensors", MH, "vae/minimax_h3_video_vae_int8_convrot.safetensors", False, "Video VAE (int8)"),
     ("vae", "Minimax/minimax_h3_audio_vae_fp32.safetensors", MH, "vae/minimax_h3_audio_vae_fp32.safetensors", False, "Audio VAE"),
+])
+
+UTX = "Comfy-Org/UltraTex"
+pacote("ultratex", "UltraTex (texture a 3D model)", "3d",
+       "Paints an untextured 3D model (.glb or .obj) from one picture: color, metal and roughness maps baked on its UVs. FLUX.2 Klein base 9B with the UltraTex LoRAs. Non-commercial license.",
+       16, ["texture a 3D model (UltraTex)"], [
+    ("diffusion_models", "Flux2/flux-2-klein-base-9b_int8_convrot.safetensors", UTX, "diffusion_models/flux-2-klein-base-9b_int8_convrot.safetensors", False, "FLUX.2 Klein base 9B (int8)"),
+    ("loras", "UltraTex/flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors", UTX, "loras/flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors", False, "Distill LoRA"),
+    ("loras", "UltraTex/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors", UTX, "loras/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors", False, "UltraTex color LoRA"),
+    ("loras", "UltraTex/ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors", UTX, "loras/ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors", False, "UltraTex metal/roughness LoRA"),
+    ("embeddings", "UltraTex/flux-2-klein-9b_empty_prompt.safetensors", UTX, "embeddings/flux-2-klein-9b_empty_prompt.safetensors", False, "Empty prompt"),
+    ("vae", "UltraTex/ultratex_flux2_vae_fp32.safetensors", UTX, "vae/ultratex_flux2_vae_fp32.safetensors", False, "UltraTex VAE"),
+    ("background_removal", "birefnet.safetensors", "Comfy-Org/BiRefNet", "background_removal/birefnet.safetensors", False, "BiRefNet (cuts out the picture)"),
+])
+
+pacote("h3troca", "MiniMax H3 character swap", "imagem",
+       "MiniMax H3 Image with a character-swap LoRA: puts another person into a photo, keeping the pose and light, and updates reflections too. Needs ComfyUI 0.46 or newer.",
+       16, ["character swap (MiniMax H3)"], [
+    ("diffusion_models", "Minimax/minimax_h3_image_pruned_int8_convrot.safetensors", MHI, "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", False, "MiniMax H3 Image (int8)"),
+    ("loras", "Minimax/h3_image_character_swap_v1.safetensors", "akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA", "h3_image_character_swap_v1.safetensors", False, "Character swap LoRA"),
+    ("text_encoders", "Qwen/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", MH, "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", False, "Qwen3-VL 32B (nvfp4)"),
+    ("vae", "Minimax/minimax_h3_image_vae_fp16.safetensors", MHI, "vae/minimax_h3_image_vae_fp16.safetensors", False, "Image VAE (fp16)"),
+])
+
+RB3 = "briaai/RMBG-3.0-Comfy"
+pacote("rmbg3", "RMBG 3 (remove background)", "imagem",
+       "BRIA RMBG 3.0: cuts the subject out of a photo with a soft alpha matte, so hair, glass and smoke keep real transparency. Non-commercial license.",
+       12, ["remove background (RMBG 3)"], [
+    ("diffusion_models", "RMBG3/rmbg3_int8_convrot.safetensors", RB3, "diffusion_models/rmbg3_int8_convrot.safetensors", False, "RMBG 3.0 (int8)"),
+    ("text_encoders", "Flux3/qwen3vl_4b_int8_convrot.safetensors", RB3, "text_encoders/qwen3vl_4b_int8_convrot.safetensors", False, "Qwen3-VL 4B (int8)"),
+    ("vae", "Flux2/flux2-vae.safetensors", RB3, "vae/flux2-vae.safetensors", False, "FLUX 2 VAE"),
 ])
 
 pacote("profundidade", "Video depth map", "video",

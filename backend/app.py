@@ -286,12 +286,14 @@ class PedidoGeracao(Pedido):
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
     modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio|gemini)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
-    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo|idol)$")
+    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo|idol|ultratex)$")
     textura_3d: bool = True
     # Ajustes do modelo 3D (cada um tem os seus; ver modelos3d.MODELOS). Valores fora das opcoes viram o padrao.
     ajustes_3d: dict[str, str | int | float | bool] = Field(default_factory=dict)
     # Varias vistas do mesmo objeto (alem da frente, que e a primeira referencia): esquerda, costas, direita.
     vistas_3d: dict[str, str] = Field(default_factory=dict)
+    # UltraTex: o modelo 3D enviado por /api/malha3d ("3d/<nome>.glb" ou ".obj").
+    malha_3d: str = Field("", pattern=r"^(|3d/[A-Za-z0-9_. ()-]{1,160}\.(glb|obj))$")
 
     @field_validator("vistas_3d", mode="after")
     @classmethod
@@ -423,6 +425,9 @@ class PedidoGeracao(Pedido):
     planos: list[str] = []
     # Chave da LoRA turbo do MiniMax: LoRA + 6 passos, em vez de 20.
     turbo: bool = True
+    # LTX 2.5 DFR (qualidade de producao, segundo motor) e a etapa x2 no tempo dele (48 fps).
+    dfr: bool = False
+    dfr_temporal: bool = True
     # MiniMax H3: "" (Cinematic, o turbo) ou "pika" (Pika Flex).
     estilo_h3: str = Field("", pattern="^(|pika|singularity)$")
     # So o gerador de nuvem usa estes: la o tamanho e proporcao +
@@ -430,7 +435,7 @@ class PedidoGeracao(Pedido):
     proporcao_video: str = "16:9"
     resolucao_video: str = "480p"
     # Versao do modelo (variantes.py): FLUX 3 "base"/"rapida", ACE-Step "turbo"/"xl". Vazio = padrao.
-    variante: str = Field("", pattern="^(|base|rapida|turbo|xl)$")
+    variante: str = Field("", pattern="^(|base|rapida|turbo|xl|rmbg3)$")
     # Seedance 2.5: rascunho (480p, devolve o id) e o final em 1080p a partir dele.
     rascunho_video: bool = False
     rascunho_id: str = Field("", pattern=r"^[\w.:-]{0,160}$")
@@ -977,6 +982,15 @@ async def _montar(tarefa: Tarefa):
         tarefa.prompt_final = ""
         return workflows.splat_idol(p.referencias[0], seed, prefixo="editor/modelo3d")
 
+    if p.modelo == "modelo3d" and p.modelo_3d == "ultratex":
+        if comfy.na_nuvem():
+            raise ValueError("UltraTex runs on your GPU: switch the engine to Local.")
+        if not p.malha_3d or not p.referencias:
+            raise ValueError("send the 3D model (.glb or .obj) and the reference image")
+        tarefa.largura = tarefa.altura = 0
+        tarefa.prompt_final = ""
+        return workflows.texturizar_ultratex(p.malha_3d, p.referencias[0], seed % 2**31, prefixo="editor/modelo3d")
+
     if p.modelo == "mapa_imagem":
         if comfy.na_nuvem():
             raise ValueError("Depth / normals / albedo runs on your GPU: switch the engine to Local.")
@@ -1059,6 +1073,11 @@ async def _montar(tarefa: Tarefa):
         if len(p.referencias) < e["min_referencias"]:
             raise ValueError("envie ao menos a cena e a pessoa que entra")
         refs = p.referencias[:e["max_referencias"]]
+        if p.prioridade == "h3":
+            if comfy.na_nuvem():
+                raise ValueError("MiniMax H3 character swap runs on your GPU: switch the engine to Local.")
+            tarefa.prompt_final = presets.H3_TROCA["instrucao"]
+            return workflows.trocar_personagem_h3(refs[0], refs[1], p.prompt, seed, prefixo=prefixo)
         # Sem a 3ª imagem, a 2ª também é a referência de rosto — a instrução
         # fala em "Figure 3", então ela precisa existir no grafo.
         if len(refs) == 2:
@@ -1279,6 +1298,20 @@ async def _montar(tarefa: Tarefa):
             raise ValueError("envie DUAS imagens: o primeiro e o último quadro")
         tarefa.largura, tarefa.altura = larg, alt
         tarefa.prompt_final = p.prompt
+        if p.modo_video == "pose":
+            # Movimento de um video (Fun ControlNet-Union): a pose do video guia o H3.
+            if not local:
+                raise ValueError("Movimento de um vídeo com o MiniMax H3 só roda na placa.")
+            if not p.referencias_video:
+                raise ValueError("envie o vídeo com o movimento")
+            caminho = _video_de_referencia(p.referencias_video[0])
+            if not caminho:
+                raise ValueError("vídeo do movimento não encontrado")
+            origem = await asyncio.to_thread(_video_a_24fps, caminho)
+            controle = await comfy.enviar_imagem(f"pose_{uuid.uuid4().hex[:12]}.mp4", origem)
+            return workflows.gerar_video_minimax_pose(
+                p.prompt, seed, larg, alt, max(cfg["duracao_min"], min(dur_local, p.duracao_video)),
+                controle, referencias=refs, turbo=p.turbo, com_audio=p.com_audio, prefixo=prefixo)
         if p.modo_video == "referencia":
             if not local:
                 raise ValueError("Referências com o MiniMax H3 aberto só rodam na placa; na nuvem use o MiniMax H3 MultiRef.")
@@ -1430,6 +1463,15 @@ async def _montar(tarefa: Tarefa):
                 corpo = f"{c['gatilho']}. {corpo}"
             p.prompt = f"{corpo} {c['fixo']}"
             tarefa.prompt_final = p.prompt
+        if p.dfr:
+            if comfy.na_nuvem():
+                raise ValueError("O LTX 2.5 DFR só roda na placa.")
+            if not imagem:
+                raise ValueError("O LTX 2.5 DFR parte de uma imagem (Image → Video).")
+            tarefa.prompt_final = p.prompt
+            return workflows.gerar_video_ltx_dfr(
+                p.prompt, seed, largura=larg, altura=alt, duracao=min(p.duracao_video, 10),
+                imagem=imagem, com_audio=p.com_audio, temporal=p.dfr_temporal, prefixo=prefixo)
         g = workflows.gerar_video_ltx(
             p.prompt, seed, largura=larg, altura=alt, duracao=p.duracao_video,
             imagem=imagem, com_audio=p.com_audio,
@@ -1725,6 +1767,10 @@ async def _montar(tarefa: Tarefa):
         if not p.referencias:
             raise ValueError("envie uma imagem")
         tarefa.prompt_final = ""
+        if p.variante == "rmbg3":
+            if comfy.na_nuvem():
+                raise ValueError("RMBG 3 runs on your GPU: switch the engine to Local.")
+            return workflows.recortar_fundo_rmbg3(p.referencias[0], seed, prefixo=prefixo)
         return workflows.recortar_fundo(p.referencias[0], prefixo=prefixo)
 
     if p.modelo == "orbita3d":
@@ -1813,6 +1859,10 @@ async def _montar(tarefa: Tarefa):
 
         if p.modelo == "h3imageedit":
             return workflows.editar_h3image(p.prompt, refs, seed, prefixo=prefixo)
+        if p.modelo == "ideogram46devedit":
+            return workflows.editar_ideogram46(p.prompt, refs, seed, prefixo=prefixo)
+        if p.modelo == "mingedit":
+            return workflows.editar_ming(p.prompt, refs, seed, prefixo=prefixo)
         if p.modelo == "ph3edit":
             # O resultado tem a forma da imagem enviada: o grafo precisa do tamanho dela.
             larg_ref, alt_ref = await comfy.dimensoes_imagem(refs[0], "", "input")
@@ -2031,7 +2081,7 @@ def _custa_credito(p) -> bool:
     if p.modelo in presets.NUVEM:
         return True
     if p.modelo == "recorte":
-        return True
+        return p.variante != "rmbg3"
     # Video por nuvem: cobrado por tempo de GPU, nao por peca, mas cobrado.
     if p.modelo == "video" and p.modelo_video in presets.GERADORES_VIDEO_PAGOS:
         return True
@@ -3314,13 +3364,13 @@ class PedidoMotor(Pedido):
 
 
 def _eh_api(p: PedidoGeracao) -> bool:
-    return p.modelo in presets.NUVEM or p.modelo == "recorte" or (
+    return p.modelo in presets.NUVEM or (p.modelo == "recorte" and p.variante != "rmbg3") or (
         p.modelo == "ampliar" and p.metodo_ampliar == "bria") or (
         p.modelo == "reluz" and p.metodo_luz == "nuvem") or (p.modelo == "avatar" and p.modelo_avatar in avatar.API) or (
         p.modelo == "genjutsu" and not genjutsu.MODELOS[p.modelo_genjutsu]["aberto"]) or (
         p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_API_VIDEO) or (
         p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini") or p.modo_voz == "limpar")) or (
-        p.modelo == "modelo3d" and p.modelo_3d != "idol") or (
+        p.modelo == "modelo3d" and p.modelo_3d not in ("idol", "ultratex")) or (
         p.modelo == "musica" and bool(musica.MODELOS.get(p.modelo_musica, {}).get("api"))) or (
         p.modelo == "video" and (p.modelo_video in presets.VIDEO_API
                                  or p.modelo_video in ("wan3", "minimax-nuvem", "minimax-ref-nuvem")))
@@ -4368,6 +4418,21 @@ async def referencia(arquivo: UploadFile = File(...)):
         gravado = await comfy.enviar_imagem(nome, dados)
     except Exception as e:
         raise HTTPException(502, f"o motor recusou a imagem: {e}")
+    return {"nome": gravado}
+
+
+@app.post("/api/malha3d")
+async def malha3d(arquivo: UploadFile = File(...)):
+    """Sobe um modelo 3D sem textura (.glb ou .obj) para o UltraTex."""
+    ext = pathlib.Path(arquivo.filename or "").suffix.lower()
+    if ext not in presets.ULTRATEX["extensoes"]:
+        raise HTTPException(400, "send a .glb or .obj file")
+    dados = await _ler_ate_o_limite(arquivo, "3D file above 40 MB")
+    base = re.sub(r"[^A-Za-z0-9_.-]", "_", pathlib.Path(arquivo.filename).stem)[:80] or "malha"
+    try:
+        gravado = await comfy.enviar_arquivo_3d(f"malha_{uuid.uuid4().hex[:10]}_{base}{ext}", dados)
+    except Exception as e:
+        raise HTTPException(502, f"the engine refused the file: {e}")
     return {"nome": gravado}
 
 

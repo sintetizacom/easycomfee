@@ -301,6 +301,18 @@
      "tamanho": 1308840536,
      "licenca": "apache-2.0",
      "requer_aceite": false
+    },
+    {
+     "arquivo": "ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors",
+     "pasta": "latent_upscale_models",
+     "subpasta": "LTX/2.5",
+     "repo": "Lightricks/LTX-2.5",
+     "caminho": "latent_upscale_models/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors",
+     "opcional": true,
+     "rotulo": "DFR quality · temporal upscaler x2 (48 fps)",
+     "tamanho": 261944000,
+     "licenca": "other",
+     "requer_aceite": true
     }
    ]
   },
@@ -1643,10 +1655,11 @@
    "id": "ming",
    "nome": "Ming-Image 0.2 Design",
    "tipo": "imagem",
-   "descricao": "Ming-Image 0.2 Design (inclusionAI): images for design work, posters and layouts with text. Not tested in EasyComfee yet.",
+   "descricao": "Ming-Image 0.2 Design (inclusionAI): images for design work, posters and layouts with text, and image edit. Needs ComfyUI 0.48.",
    "vram_min_gb": 16,
    "modos": [
-    "image Ming-Image"
+    "image Ming-Image",
+    "edit Ming-Image"
    ],
    "nos_extras": [],
    "requisitos": {
@@ -1695,6 +1708,78 @@
      "rotulo": "Ming-Image VAE",
      "tamanho": 253816696,
      "licenca": "mit",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "ideogram46",
+   "nome": "Ideogram 4.6 Dev (open weights)",
+   "tipo": "imagem",
+   "descricao": "Ideogram 4.6 local: posters, typography and design, text to image and image edit. Non-commercial license; the download may ask you to accept it on Hugging Face. Needs ComfyUI 0.48.",
+   "vram_min_gb": 16,
+   "modos": [
+    "image Ideogram 4.6",
+    "edit Ideogram 4.6"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 16,
+    "ram_min": 48,
+    "medido": "Not measured yet: estimated from the file sizes."
+   },
+   "licenca": {
+    "nome": "apache-2.0, other",
+    "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy"
+   },
+   "arquivos": [
+    {
+     "arquivo": "ideogram_4.6_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Ideogram46",
+     "repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+     "caminho": "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Ideogram 4.6 Dev (int8)",
+     "tamanho": 9588217306,
+     "licenca": "other",
+     "requer_aceite": true
+    },
+    {
+     "arquivo": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+     "pasta": "loras",
+     "subpasta": "Ideogram46",
+     "repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+     "caminho": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "Magic Prompt LoRA",
+     "tamanho": 840052936,
+     "licenca": "other",
+     "requer_aceite": true
+    },
+    {
+     "arquivo": "qwen3vl_8b_int8_convrot.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Qwen",
+     "repo": "Comfy-Org/Qwen3-VL",
+     "caminho": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3-VL 8B (int8)",
+     "tamanho": 9350798360,
+     "licenca": "apache-2.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "flux2-vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Flux2",
+     "repo": "Comfy-Org/flux2-dev",
+     "caminho": "split_files/vae/flux2-vae.safetensors",
+     "opcional": false,
+     "rotulo": "FLUX 2 VAE",
+     "tamanho": 336213556,
+     "licenca": "other",
      "requer_aceite": false
     }
    ]
@@ -2312,7 +2397,7 @@
     "nota_limitado": "Runs on 16 GB only at low resolution: use Comfy Cloud or a 32 GB card."
    },
    "licenca": {
-    "nome": "other, unknown",
+    "nome": "mit, other, unknown",
     "url": "https://huggingface.co/Comfy-Org/MiniMax-H3"
    },
    "arquivos": [
@@ -2434,6 +2519,42 @@
      "rotulo": "References mode · Singularity V2 style",
      "tamanho": 3300296560,
      "licenca": "unknown",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors",
+     "pasta": "model_patches",
+     "subpasta": "MiniMaxH3",
+     "repo": "Comfy-Org/MiniMax-H3",
+     "caminho": "model_patches/minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors",
+     "opcional": true,
+     "rotulo": "Motion from a video · Fun ControlNet-Union",
+     "tamanho": 2296635360,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "sdpose_wholebody_fp16.safetensors",
+     "pasta": "checkpoints",
+     "subpasta": "SDPose",
+     "repo": "Comfy-Org/SDPose",
+     "caminho": "checkpoints/sdpose_wholebody_fp16.safetensors",
+     "opcional": true,
+     "rotulo": "Motion from a video · SDPose (body pose)",
+     "tamanho": 1916645792,
+     "licenca": "mit",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "rt_detr_v4-x-hgnet_fp32.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "",
+     "repo": "Comfy-Org/SDPose",
+     "caminho": "diffusion_models/rt_detr_v4-x-hgnet_fp32.safetensors",
+     "opcional": true,
+     "rotulo": "Motion from a video · person detector",
+     "tamanho": 247790660,
+     "licenca": "mit",
      "requer_aceite": false
     }
    ]
@@ -3165,6 +3286,243 @@
      "rotulo": "Audio VAE",
      "tamanho": 605254808,
      "licenca": "other",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "ultratex",
+   "nome": "UltraTex (texture a 3D model)",
+   "tipo": "3d",
+   "descricao": "Paints an untextured 3D model (.glb or .obj) from one picture: color, metal and roughness maps baked on its UVs. FLUX.2 Klein base 9B with the UltraTex LoRAs. Non-commercial license.",
+   "vram_min_gb": 16,
+   "modos": [
+    "texture a 3D model (UltraTex)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 24,
+    "ram_min": 32,
+    "medido": "Not measured yet: estimated from the file sizes (FLUX.2 Klein base 9B)."
+   },
+   "licenca": {
+    "nome": "mit, other",
+    "url": "https://huggingface.co/Comfy-Org/UltraTex"
+   },
+   "arquivos": [
+    {
+     "arquivo": "flux-2-klein-base-9b_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Flux2",
+     "repo": "Comfy-Org/UltraTex",
+     "caminho": "diffusion_models/flux-2-klein-base-9b_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "FLUX.2 Klein base 9B (int8)",
+     "tamanho": 9439884541,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors",
+     "pasta": "loras",
+     "subpasta": "UltraTex",
+     "repo": "Comfy-Org/UltraTex",
+     "caminho": "loras/flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "Distill LoRA",
+     "tamanho": 1955413970,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors",
+     "pasta": "loras",
+     "subpasta": "UltraTex",
+     "repo": "Comfy-Org/UltraTex",
+     "caminho": "loras/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "UltraTex color LoRA",
+     "tamanho": 478172752,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors",
+     "pasta": "loras",
+     "subpasta": "UltraTex",
+     "repo": "Comfy-Org/UltraTex",
+     "caminho": "loras/ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors",
+     "opcional": false,
+     "rotulo": "UltraTex metal/roughness LoRA",
+     "tamanho": 478172752,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "flux-2-klein-9b_empty_prompt.safetensors",
+     "pasta": "embeddings",
+     "subpasta": "UltraTex",
+     "repo": "Comfy-Org/UltraTex",
+     "caminho": "embeddings/flux-2-klein-9b_empty_prompt.safetensors",
+     "opcional": false,
+     "rotulo": "Empty prompt",
+     "tamanho": 25170136,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "ultratex_flux2_vae_fp32.safetensors",
+     "pasta": "vae",
+     "subpasta": "UltraTex",
+     "repo": "Comfy-Org/UltraTex",
+     "caminho": "vae/ultratex_flux2_vae_fp32.safetensors",
+     "opcional": false,
+     "rotulo": "UltraTex VAE",
+     "tamanho": 336211292,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "birefnet.safetensors",
+     "pasta": "background_removal",
+     "subpasta": "",
+     "repo": "Comfy-Org/BiRefNet",
+     "caminho": "background_removal/birefnet.safetensors",
+     "opcional": false,
+     "rotulo": "BiRefNet (cuts out the picture)",
+     "tamanho": 444473596,
+     "licenca": "mit",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "h3troca",
+   "nome": "MiniMax H3 character swap",
+   "tipo": "imagem",
+   "descricao": "MiniMax H3 Image with a character-swap LoRA: puts another person into a photo, keeping the pose and light, and updates reflections too. Needs ComfyUI 0.46 or newer.",
+   "vram_min_gb": 16,
+   "modos": [
+    "character swap (MiniMax H3)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 16,
+    "vram_rec": 24,
+    "ram_min": 64,
+    "medido": "Not measured yet: estimated from the file sizes (MiniMax H3 Image)."
+   },
+   "licenca": {
+    "nome": "other",
+    "url": "https://huggingface.co/Comfy-Org/MiniMax-H3-Image"
+   },
+   "arquivos": [
+    {
+     "arquivo": "minimax_h3_image_pruned_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3-Image",
+     "caminho": "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "MiniMax H3 Image (int8)",
+     "tamanho": 20979314802,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "h3_image_character_swap_v1.safetensors",
+     "pasta": "loras",
+     "subpasta": "Minimax",
+     "repo": "akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA",
+     "caminho": "h3_image_character_swap_v1.safetensors",
+     "opcional": false,
+     "rotulo": "Character swap LoRA",
+     "tamanho": 155110448,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Qwen",
+     "repo": "Comfy-Org/MiniMax-H3",
+     "caminho": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3-VL 32B (nvfp4)",
+     "tamanho": 15687142551,
+     "licenca": "other",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "minimax_h3_image_vae_fp16.safetensors",
+     "pasta": "vae",
+     "subpasta": "Minimax",
+     "repo": "Comfy-Org/MiniMax-H3-Image",
+     "caminho": "vae/minimax_h3_image_vae_fp16.safetensors",
+     "opcional": false,
+     "rotulo": "Image VAE (fp16)",
+     "tamanho": 1168505312,
+     "licenca": "other",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
+   "id": "rmbg3",
+   "nome": "RMBG 3 (remove background)",
+   "tipo": "imagem",
+   "descricao": "BRIA RMBG 3.0: cuts the subject out of a photo with a soft alpha matte, so hair, glass and smoke keep real transparency. Non-commercial license.",
+   "vram_min_gb": 12,
+   "modos": [
+    "remove background (RMBG 3)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 12,
+    "vram_rec": 16,
+    "ram_min": 32,
+    "medido": "Not measured yet: estimated from the file sizes (FIBO 2 base)."
+   },
+   "licenca": {
+    "nome": "cc-by-nc-4.0",
+    "url": "https://huggingface.co/briaai/RMBG-3.0-Comfy"
+   },
+   "arquivos": [
+    {
+     "arquivo": "rmbg3_int8_convrot.safetensors",
+     "pasta": "diffusion_models",
+     "subpasta": "RMBG3",
+     "repo": "briaai/RMBG-3.0-Comfy",
+     "caminho": "diffusion_models/rmbg3_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "RMBG 3.0 (int8)",
+     "tamanho": 8408562474,
+     "licenca": "cc-by-nc-4.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "qwen3vl_4b_int8_convrot.safetensors",
+     "pasta": "text_encoders",
+     "subpasta": "Flux3",
+     "repo": "briaai/RMBG-3.0-Comfy",
+     "caminho": "text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "Qwen3-VL 4B (int8)",
+     "tamanho": 4858559240,
+     "licenca": "cc-by-nc-4.0",
+     "requer_aceite": false
+    },
+    {
+     "arquivo": "flux2-vae.safetensors",
+     "pasta": "vae",
+     "subpasta": "Flux2",
+     "repo": "briaai/RMBG-3.0-Comfy",
+     "caminho": "vae/flux2-vae.safetensors",
+     "opcional": false,
+     "rotulo": "FLUX 2 VAE",
+     "tamanho": 336211292,
+     "licenca": "cc-by-nc-4.0",
      "requer_aceite": false
     }
    ]

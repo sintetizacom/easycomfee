@@ -262,6 +262,25 @@ SIMPLE = {
         "zero_negative": True,
         "segundos_estimados": 120,
     },
+    # Ideogram 4.6 Dev (pesos abertos, licenca nao comercial): template oficial
+    # image_ideogram_4_6_text_to_image (12/2026). Um UNET so, canvas de 2 MP em multiplos de
+    # 32, Ideogram4Scheduler(12, mu 1.25, std 2.25, alpha 0.25), euler, guia simples. O
+    # "Magic Prompt" (Qwen3-VL 8B + LoRA) reescreve o pedido antes, como o template (ligado).
+    # Exige ComfyUI 0.48 (segundo motor).
+    "ideogram46dev": {
+        "rotulo": "Ideogram 4.6 Dev",
+        "descricao": "Ideogram 4.6 aberto: cartazes, tipografia e design. Licença não comercial. Exige ComfyUI 0.48.",
+        "unet": "Ideogram46/ideogram_4.6_int8_convrot.safetensors",
+        "clip": "Qwen/qwen3vl_8b_int8_convrot.safetensors",
+        "lora_magic": "Ideogram46/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        "vae": "Flux2/flux2-vae.safetensors",
+        "encoder": "ideogram46",
+        "megapixels": 2.0,
+        "steps": 12, "mu": 1.25, "std": 2.25, "alpha": 0.25,
+        "cfg": 1.0, "sampler": "euler", "scheduler": "simple",
+        "zero_negative": True,
+        "segundos_estimados": 90,
+    },
     "zimage": {
         "rotulo": "Z-Image Turbo",
         "descricao": "Rascunho rápido. Aceita ControlNet.",
@@ -822,6 +841,30 @@ EDICAO = {
         "max_referencias": 3,
         "segundos_estimados": 150,
         "dica": "Cite as imagens como <Picture 1>, <Picture 2>: \"replace the taxi in <Picture 1> with the truck from <Picture 2>\".",
+    },
+    # Ideogram 4.6 Dev, edicao: template oficial image_ideogram_4_6_image_edit. A imagem 1 vai a
+    # 2 MP em multiplos de 32 e a saida tem a forma dela; as outras sao referencias. No fim o
+    # Ideogram46Snapback devolve os pixels originais onde nada mudou.
+    "ideogram46devedit": {
+        "grupo": "instrucao",
+        "rotulo": "Ideogram 4.6 Dev",
+        "descricao": "Edita a imagem pela instrução, ótimo com texto; aceita referências. Exige ComfyUI 0.48.",
+        "min_referencias": 1,
+        "max_referencias": 4,
+        "segundos_estimados": 120,
+        "dica": "Image 1 is the base; cite the others as @image2, @image3: \"put the logo from @image2 on the shirt\".",
+    },
+    # Ming-Image 0.2 Design, edicao: template oficial image_ming_image_01_design_image_edit
+    # (o subgrafo; o JSON de layout do template e opcional e fica de fora: o prompt entra
+    # direto). Imagem 1 a 1 MP, TextEncodeMingImageEdit com as imagens, SamplerLCM, 12 passos.
+    "mingedit": {
+        "grupo": "instrucao",
+        "rotulo": "Ming-Image 0.2 Design",
+        "descricao": "Edita a imagem pela instrução; aceita referências. Exige ComfyUI 0.48.",
+        "min_referencias": 1,
+        "max_referencias": 4,
+        "segundos_estimados": 150,
+        "dica": "Image 1 is the base; cite the others as @image2, @image3. Good for posters and layouts with text.",
     },
     # Template oficial image_p_h3_image_edit. O resultado tem a forma da imagem enviada
     # (reduzida so se passar de "megapixels"). Uma imagem: o template nao usa mais.
@@ -1849,6 +1892,7 @@ MOTOR_DO_MODO = {
     "flux3": "flux3", "flux3ref": "flux3",
     "moss": "moss", "mossedit": "moss", "fibo2": "fibo2", "fibo2edit": "fibo2",
     "ph3image": "ph3", "ph3edit": "ph3", "h3image": "h3image", "h3imageedit": "h3image",
+    "ideogram46dev": "ideogram46dev", "ideogram46devedit": "ideogram46dev", "mingedit": "ming",
     "ideogram": "ideogram",
     "boogu": "boogu", "ernie_turbo": "ernie_turbo", "ernie": "ernie", "pixeldit": "pixeldit", "ming": "ming", "sensenova": "sensenova", "sensenova_auto": "sensenova",
     "trocar": "klein", "personagem": "klein",
@@ -2102,6 +2146,20 @@ NUVEM.update({
                      formato=("ar", "model.aspect_ratio", ["1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16",
                                                            "21:9", "9:21", "2:1", "1:2"]),
                      nivel=("", ["1K"]), so_edita=True, refs=("autogrow", "model.images", 4)),
+    # Ideogram 4.6 Edit / Precise Edit: nos lidos da nuvem em 11/12/2026. A imagem 1 e a editada,
+    # 2-5 sao referencias (@Image2...). O Edit pode recompor; o Precise Edit so mexe no que o
+    # prompt pede e devolve a imagem no tamanho dela (sem mascara aqui: edita a imagem toda).
+    "ideogram46edit": _api("Ideogram 4.6 Edit", "Ideogram. Edit with a prompt, great with text. Needs an image.",
+                           "IdeogramEditApi",
+                           campos={"model": "ideogram-4.6", "model.quality": "medium", "model.background": "auto",
+                                   "model.size": "source", "model.width": 2048, "model.height": 2048},
+                           prompt="model.prompt", seed="model.seed", nivel=("", ["2K"]), so_edita=True,
+                           refs=("autogrow", "model.images", 5)),
+    "ideogram46precise": _api("Ideogram 4.6 Precise Edit", "Ideogram. Changes only what you ask; keeps the rest pixel-exact. Needs an image.",
+                              "IdeogramPreciseEditApi",
+                              campos={"model": "ideogram-4.6", "model.quality": "medium", "model.context_window": "auto"},
+                              prompt="model.prompt", seed="model.seed", nivel=("", ["2K"]), so_edita=True,
+                              refs=("autogrow", "model.images", 5)),
     "grokedit": _api("Grok Imagine Edit", "xAI. Fast edits and image mixing. Needs an image.",
                      "GrokImageEditNodeV2",
                      campos={"model": "grok-imagine-image-2.0", "model.number_of_images": 1, "model.quality": "medium"},
@@ -2298,6 +2356,52 @@ RECORTE = {
     "motor": "nuvem",
 }
 
+# Character swap pelo MiniMax H3 Image + LoRA de troca (akatz-ai), local, segundo motor.
+# TRADUZIDO de image_minimax_h3_image_character_swap.json: a foto vai a 1 MP e a multiplo de
+# 32, o personagem entra como <Picture 2>, 6 passos, CFG 1. O template usa o Qwen3-VL 32B
+# int8 (27 GB); aqui o nvfp4 que o FastH3 ja usa (mesmo codificador, 15,7 GB).
+H3_TROCA = {
+    "unet": "Minimax/minimax_h3_image_pruned_int8_convrot.safetensors",
+    "lora": "Minimax/h3_image_character_swap_v1.safetensors",
+    "clip": "Qwen/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "vae": "Minimax/minimax_h3_image_vae_fp16.safetensors",
+    "megapixels": 1.0,
+    "passos": 6,
+    "instrucao": "Swap the human in <Picture 1> with human <Picture 2>.",
+}
+
+# UltraTex (SIGGRAPH Asia 2026): pinta um modelo 3D sem textura a partir de UMA imagem.
+# TRADUZIDO de 3d_ultratex_texture_3d_model.json: a malha e renderizada em 6 vistas de normais
+# (4 em volta + topo e base), o FLUX.2 Klein base 9B com as LoRAs do UltraTex desenha cada
+# vista e elas sao "assadas" na UV: cor numa passada, metal/rugosidade em outra. Sai um GLB PBR.
+# A camera de frente vem do CreateCameraInfo (o template usa a do visor do Load 3D, que a API
+# nao preenche). Licenca nao comercial do FLUX.2 Klein. Segundo motor.
+ULTRATEX = {
+    "unet": "Flux2/flux-2-klein-base-9b_int8_convrot.safetensors",
+    "lora_destilada": "UltraTex/flux-2-klein-9b_distill_lora_avg_rank_345_bf16.safetensors",
+    "lora_cor": "UltraTex/ultratex_flux2_klein_9b_albedo_lora_bf16.safetensors",
+    "lora_metal": "UltraTex/ultratex_flux2_klein_9b_metallic_roughness_lora_bf16.safetensors",
+    "vazio": "UltraTex/flux-2-klein-9b_empty_prompt.safetensors",
+    "vae": "UltraTex/ultratex_flux2_vae_fp32.safetensors",
+    "recorte": "birefnet.safetensors",
+    "vista": 1024,       # cada vista desenhada
+    "textura": 4096,     # mapa final
+    "passos_cor": 4, "passos_metal": 8,
+    "extensoes": (".glb", ".obj"),
+}
+
+# RMBG 3.0 (BRIA), local: o FIBO 2 desenha a mascara alfa em cinza (cabelo, vidro e
+# fumaca com transparencia de verdade). TRADUZIDO de utility_rmbg3_remove_background.json,
+# no caminho padrao do template (sem o Qwen escrevendo a instrucao). Licenca CC BY-NC 4.0.
+# Roda no segundo motor (TextEncodeFibo2). Variante do "recorte": pedido.variante = "rmbg3".
+RMBG3 = {
+    "unet": "RMBG3/rmbg3_int8_convrot.safetensors",
+    "clip": "Flux3/qwen3vl_4b_int8_convrot.safetensors",
+    "vae": "Flux2/flux2-vae.safetensors",
+    "passos": 4,
+    "instrucao": "{\"edit_instruction\": \"Generate a detailed grayscale alpha matte. Map the opaque foreground to white and the background to black. Produce soft, anti-aliased grayscale gradients at the edges of the subject to represent fine details and transparency.\"}",
+}
+
 
 # ---------------------------------------------------------------------------
 # Video local: LTX 2.5
@@ -2366,6 +2470,15 @@ VIDEO_LTX = {
     "forca_imagem_1": 0.7,
     "forca_imagem_2": 1.0,
 
+    # ---- DFR (Diffusion Fidelity Rendering, template video_ltx2_5_dfr_i2v, 12/2026) ----
+    # Quadros-chave de detalhe (1 por segundo) gerados junto com o video, depois x2 no espaco
+    # com a IC-LoRA de detalhe e, opcional, x2 no tempo (24 -> 48 fps). So no ComfyUI 0.48.
+    "dfr_lora": "LTX/2.5/creative_lab/ltx-2.5-22b-ic-lora-pixel-spatial-upscaler-x2-1.0.safetensors",
+    "dfr_temporal": "LTX/2.5/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors",
+    "dfr_sigmas_1": "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0",
+    "dfr_sigmas_2": "0.909375, 0.725, 0.421875, 0.0",
+    "dfr_sigmas_3": "0.975, 0.909375, 0.725, 0.421875, 0.0",
+    "dfr_forca_guias": 0.95,
     "preprocess": 18,          # remove artefato de compressao da entrada
     "entrada_maior_lado": 1536,
     # Sem pedacos no tempo (ver workflows.TEMPORAL_LTX): com 64/16 a nitidez
@@ -2640,6 +2753,13 @@ VIDEO_MINIMAX = {
     # Singularity V2 (so referencias): turbo Ref2V + este LoRA em cadeia, 4 passos.
     "lora_singularity_ref": "Minimax/minimax_h3_singularity_v2_lora_avg_rank_351_bf16.safetensors",
     "forca_lora": 1.0,
+    # Movimento de um video (Fun ControlNet-Union, template video_minimax_h3_fun_controlnet_union,
+    # 12/2026): a pose de cada quadro do video de controle (SDPose + detector RT-DETR) guia o
+    # ref2va. Exige ComfyUI 0.48 (segundo motor).
+    "controlnet": "MiniMaxH3/minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors",
+    "sdpose": "SDPose/sdpose_wholebody_fp16.safetensors",
+    "detector": "rt_detr_v4-x-hgnet_fp32.safetensors",
+    "forca_controle": 1.0,
     # Turbo: LoRA + 8 passos. Qualidade: sem LoRA, 40 passos (o que os relatos
     # pedem para um bom resultado). LoRA e passos andam SEMPRE juntos.
     "passos_turbo": 8,
@@ -3277,7 +3397,8 @@ MAX_PIXELS_VIDEO_LOCAL = 1_100_000
 
 # Modos que rodam no segundo motor (ComfyUI v0.46.2, porta 8189).
 MODELOS_MOTOR_FLUX3 = {"flux3", "flux3ref", "moss", "mossedit", "fibo2", "fibo2edit",
-                       "ph3image", "ph3edit", "h3image", "h3imageedit", "sensenova", "sensenova_auto"}
+                       "ph3image", "ph3edit", "h3image", "h3imageedit", "sensenova", "sensenova_auto",
+                       "ideogram46dev", "ideogram46devedit", "ming", "mingedit"}
 
 # Nos RTX da NVIDIA (ComfyUI_Nvidia_VFX_Nodes), so no segundo motor. Nao sao
 # generativos: nao inventam detalhe. MEDIDO em 16/10/2026 num video do LTX 2.3
@@ -3288,7 +3409,8 @@ METODOS_RTX = {"rtx", "rtx48"}
 # RelayVSR (pacote "relayvsr", segundo motor): amplia 2x ou 4x os primeiros segundos do video.
 METODOS_RELAYVSR = {"relayvsr2": 2, "relayvsr4": 4}
 # Segundos ampliados por fator. 2x MEDIDO em 10/12/2026: 15 s de 1376x768 -> 2752x1536 em 88 s,
-# pico ~15,4 GB numa placa de 16 GB. 4x nao medido acima dos 5 s do template.
+# pico ~15,4 GB numa placa de 16 GB. 4x MEDIDO: 5 s -> 5504x3072 em ~3 min. 4x em 15 s
+# nao roda: os quadros 6K prontos ficam todos na RAM (~73 GB, a maquina tem 64).
 SEGUNDOS_RELAYVSR = {2: 15.0, 4: 5.0}
 # Ampliadores de video por API (Comfy Cloud, creditos): um no de parceiro entre LoadVideo e SaveVideo.
 # Nos lidos da nuvem em 13/11/2026, ainda nao gerados.
@@ -3353,9 +3475,14 @@ def usa_motor_flux3(p) -> bool:
             or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RTX)
             # RelayVSRConditioning e no do nucleo so a partir do ComfyUI v0.44: o v0.37 nao tem.
             or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RELAYVSR)
+            or (p.modelo == "recorte" and getattr(p, "variante", "") == "rmbg3")
+            or (p.modelo == "personagem" and getattr(p, "prioridade", "") == "h3")
+            or (p.modelo == "modelo3d" and getattr(p, "modelo_3d", "") == "ultratex")
             or (p.modelo == "separar" and getattr(p, "modo_separar", "") == "plenio")
             # MiniMax H3 local: so cabe com a VRAM dinamica do segundo motor (guia de 03/11/2026, no v0.41; hoje v0.46).
             or (p.modelo == "video" and getattr(p, "modelo_video", "") == "minimax")
+            # LTX-2.5 DFR: os nos de quadros-chave gerados so existem no ComfyUI 0.48.
+            or (p.modelo == "video" and getattr(p, "modelo_video", "") == "ltx" and getattr(p, "dfr", False))
             # FastH3 OmniRef: o v0.37 nao conhece o checkpoint (erro de tensor 32 x 1024 no audio).
             or (p.modelo == "video" and getattr(p, "modelo_video", "") == "fasth3"
                 and getattr(p, "modo_video", "") == "referencia"))

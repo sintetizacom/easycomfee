@@ -27,6 +27,7 @@ const DESCRICOES: Record<string, string> = {
   zimage: 'Fast drafts. Supports ControlNet.',
   mage: 'Lightweight. The base of instruction editing.',
   ideogram: 'Typography and layout controlled with boxes.',
+  ideogram46dev: 'Open Ideogram 4.6: posters, typography and design. Rewrites your request first. Non-commercial license. Needs ComfyUI 0.48+.',
   flux1dev: 'The classic FLUX.1, 20 steps. Non-commercial license.',
   flux1krea: 'FLUX.1 tuned by Krea: natural photos that look less like AI.',
   flux2dev: 'FLUX.2 (32B): very detailed and very heavy. Best on Comfy Cloud.',
@@ -59,6 +60,8 @@ const REFERENCIAS: Record<string, { modo: string; max: number; uso: string; base
   fibo2: { modo: 'fibo2edit', max: 1, base: true, uso: 'Fast edit of your image from an instruction: say what changes and what stays.' },
   ph3image: { modo: 'ph3edit', max: 1, base: true, uso: 'Edits your image from an instruction: one short sentence keeps the composition, e.g. "change the lighting to night time".' },
   h3image: { modo: 'h3imageedit', max: 3, base: true, uso: 'Image 1 is the base you edit; add references as image 2, 3 and call them <Picture 2> in the prompt.' },
+  ideogram46dev: { modo: 'ideogram46devedit', max: 4, base: true, uso: 'Image 1 is the base you edit; add references as image 2, 3… Unchanged areas keep their original pixels.' },
+  ming: { modo: 'mingedit', max: 4, base: true, uso: 'Image 1 is the base you edit; add references as image 2, 3… Good for posters and layouts with text.' },
   mage: { modo: 'instrucao', max: 3, base: true, uso: 'Quick edit of image 1 from an instruction, keeping the rest intact.' },
   sd15: { modo: 'sd15', max: 1, base: true, uso: 'Starting image: the new picture keeps its layout and colors. Strength says how much it changes.' },
   sdxl: { modo: 'sdxl', max: 1, base: true, uso: 'Starting image: the new picture keeps its layout and colors. Strength says how much it changes.' },
@@ -68,7 +71,7 @@ const REFERENCIAS: Record<string, { modo: string; max: number; uso: string; base
 
 // On Comfy Cloud the Krea character, Qwen 2.1 edit and Flux 3 reference modes
 // are not hosted; images go through Qwen Image Edit 2511 there (open, 3 images).
-const NUVEM_SEM_REF = new Set(['krea', 'kroma', 'qwen21', 'flux3', 'moss', 'fibo2', 'ph3image', 'h3image'])
+const NUVEM_SEM_REF = new Set(['krea', 'kroma', 'qwen21', 'flux3', 'moss', 'fibo2', 'ph3image', 'h3image', 'ideogram46dev', 'ming'])
 // Modelos de checkpoint unico: a imagem vira o ponto de partida (img2img), com uma forca.
 const IMG2IMG = new Set(['sd15', 'sdxl', 'sd35m', 'sd35l'])
 const REF_NUVEM = { modo: 'qwen', max: 3, base: true, uso: 'On Comfy Cloud, images go through Qwen Image Edit. Image 1 is the base; add people or objects as image 2, 3.' }
@@ -242,7 +245,7 @@ export default function AbaImagem({ modelos, apiModelos, apiOcultos = [], naNuve
   const palco = (selecionada && recentes.find((a) => a.nome === selecionada.nome && a.subpasta === selecionada.subpasta)) || recentes[0]
 
   return (
-    <div className="hf-aba hf-img">
+    <div className="hf-aba hf-img hf-img-home">
       <TituloPagina antes="Create an" destaque="image" sub="Pick a look or write a prompt, on your GPU or on Comfy Cloud." />
       <div className="hf-img-grade">
         <section className="hf-img-col hf-img-esq" aria-label="One-tap looks">
@@ -292,7 +295,7 @@ export default function AbaImagem({ modelos, apiModelos, apiOcultos = [], naNuve
         <textarea aria-label="Prompt" maxLength={limitePrompt(modelo)} value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={1}
           placeholder={comRefs && lookAtual ? `Optional: an extra touch for ${lookAtual.rotulo}, e.g. "smiling" or "blue background"`
             : comRefs ? 'Describe the result. Refer to the images as @image1, @image2…'
-            : faltaFoto ? 'Add your photo under Character (right), then press Generate. Optional: extra direction here.'
+            : faltaFoto ? 'Add your photo under Character, then press Generate. Optional: extra direction here.'
             : lookAtual ? `What should it show? e.g. ${lookAtual.exemplo} (empty = this example)` : 'Describe the image you want…'}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !desligado) gerar() }} />
               <BotaoGerar est={custo} desligado={desligado} aoClicar={gerar} />
