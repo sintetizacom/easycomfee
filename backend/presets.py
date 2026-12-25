@@ -2034,6 +2034,12 @@ NUVEM.update({
                                "model.watermark": False, "model.width": 2048, "model.height": 2048},
                        prompt="prompt", seed="model.seed", formato=("px", "model.size_preset", _SEEDREAM55_PRESETS),
                        nivel=("", ["1K", "2K", "4K"]), refs=("autogrow", "model.images", 10)),
+    # Nano Banana 3 (lido da nuvem em 18/12/2026, nao gerado): ate 8K e 14 referencias.
+    "nano-3": _api("Nano Banana 3", "Google. The newest Nano Banana: text in images, long instructions, up to 8K and 14 references.",
+                   "GeminiNanoBanana3",
+                   campos={"background": "auto", "thinking_level": "MEDIUM", "response_modalities": "IMAGE"},
+                   prompt="prompt", seed="seed", formato=("ar", "resolution.aspect_ratio", _AR_COMUM),
+                   nivel=("resolution", ["1K", "2K", "4K", "8K"]), refs=("autogrow", "images", 14)),
     "flux2pro": _api("FLUX 2 Pro", "Black Forest Labs. Fast, photographic, up to 8 references.", "Flux2ProImageNode",
                      campos={"prompt_upsampling": True}, prompt="prompt", seed="seed",
                      formato=("wh", "width", "height"), refs=("lote", "images", 8)),
@@ -2928,6 +2934,37 @@ def _vid(rotulo, modos, proporcoes, resolucoes, dmin, dmax, sem_audio=False, max
 _FLUX3_AR = ["21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16"]
 _LTX_PX = ["1280x720", "720x1280", "1920x1080", "1080x1920", "2560x1440", "1440x2560", "3840x2160", "2160x3840"]
 
+_PIX7_AR = ["16:9", "4:3", "1:1", "3:4", "9:16", "2:3", "3:2", "21:9"]
+
+
+def _happywan(rotulo, modelo):
+    ars, ress = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], ["480P", "720P", "1080P"]
+    fixos = {"model": modelo, "model.watermark": False}
+    comum = dict(prompt="model.prompt", seed="model.seed", res=("model.resolution", ress),
+                 dur=("model.duration", "str", 2, 45), audio="model.audio")
+    img = dict(no="HappyWanImageToVideoApi", campos={**fixos, "model.ratio": "adaptive"}, img="model.first_frame", **comum)
+    ref = dict(no="HappyWanReferenceToVideoApi", campos=fixos, ar=("model.ratio", ars), **comum)
+    return _vid(rotulo, ["texto", "imagem", "primeiro_ultimo", "referencia"], ars, ["480p", "720p", "1080p"], 2, 45,
+                max_referencias=10, max_videos_referencia=5, max_audios_referencia=5,
+                # Texto puro: o mesmo no das referencias, sem nenhuma (e o que o exemplo oficial usa).
+                texto=ref, imagem=img, primeiro_ultimo={**img, "fim": "model.last_frame"},
+                referencia={**ref, "ref": ("model.reference_images", "image{}"),
+                            "ref_video": ("model.reference_videos", "video{}"),
+                            "ref_audio": ("model.reference_audios", "audio{}")})
+
+
+def _flux31video(rotulo, modo):
+    ars, ress = ["21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"], ["720p", "1080p", "1440p", "2160p"]
+    comum = dict(campos={"mode": modo, "safety_tolerance": 4}, prompt="prompt", seed="seed", ar=("aspect_ratio", ars),
+                 res=("resolution", ress), dur=("duration", "str", 5, 20))
+    return _vid(rotulo, ["texto", "imagem", "referencia"], ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], ress, 5, 20,
+                max_referencias=8, max_videos_referencia=5, max_audios_referencia=5,
+                texto=dict(no="Flux31TextToVideoNode", **comum),
+                imagem=dict(no="Flux31ImageToVideoNode", img="start_frame", **comum),
+                referencia=dict(no="Flux31ReferenceToVideoNode", ref=("images", "image_{}"), ref_video=("videos", "video_{}"),
+                                ref_audio=("audios", "audio_{}"), **comum))
+
+
 VIDEO_API.update({
     "flux3video": _vid(
         "FLUX 3 Video", ["texto", "imagem"], ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
@@ -2985,7 +3022,7 @@ VIDEO_API.update({
                              prompt="model.prompt", seed="model.seed",
                              res=("model.quality", ["360p", "540p", "720p", "1080p"]),
                              dur=("model.duration_seconds", "int", 1, 15), audio="model.generate_audio",
-                             img="first_frame", fim="last_frame")),
+                             img="model.first_frame", fim="model.last_frame")),
     # Kling 4.0 (nos lidos da nuvem em 12/11/2026): ate 30 s, sem audio. Texto, imagem
     # inicial e primeiro+ultimo quadro (o no de imagem aceita os dois).
     "kling4": _vid(
@@ -2999,7 +3036,7 @@ VIDEO_API.update({
                     dur=("model.duration", "int", 3, 30), img="first_frame"),
         primeiro_ultimo=dict(no="Kling4ImageToVideoNode", campos={"model": "kling-4.0"}, prompt="model.prompt",
                              seed="model.seed", res=("model.resolution", ["720p", "1080p", "4k", "1080p HDR", "4k HDR"]),
-                             dur=("model.duration", "int", 3, 30), img="first_frame", fim="last_frame")),
+                             dur=("model.duration", "int", 3, 30), img="model.first_frame", fim="model.last_frame")),
     # Luma Ray 3.2: o no de video recebe uma CADEIA de nos "Keyframe" (workflows.gerar_luma32);
     # por isso a familia propria. Nos lidos da nuvem em 12/11/2026, ainda nao gerado.
     "luma32": {"familia": "luma32", "rotulo": "Luma Ray 3.2", "modos": ["imagem", "primeiro_ultimo"],
@@ -3095,7 +3132,7 @@ VIDEO_API.update({
         primeiro_ultimo=dict(no="Wan2ImageToVideoApi", campos={"model": "wan2.7-i2v", "model.negative_prompt": "",
                                                                "prompt_extend": True, "watermark": False},
                              prompt="model.prompt", seed="seed", res=("model.resolution", ["720P", "1080P"]),
-                             dur=("model.duration", "int", 2, 15), img="first_frame", fim="last_frame")),
+                             dur=("model.duration", "int", 2, 15), img="model.first_frame", fim="model.last_frame")),
     "ltx25api": _vid(
         "LTX 2.5 (hosted)", ["texto", "imagem", "primeiro_ultimo"], ["16:9", "9:16"], ["720p", "1080p", "1440p", "2160p"],
         2, 20,
@@ -3140,7 +3177,43 @@ VIDEO_API.update({
         imagem=dict(no="GeminiVideoOmniV2", campos={"model": "Omni Flash 1.2", "model.task_type": "image_to_video"},
                     prompt="model.prompt", seed="model.seed", ar=("model.aspect_ratio", ["16:9", "9:16"]),
                     res=("model.resolution", ["360p", "720p", "1080p", "4k"]), img="autogrow:model.images")),
+    # Lidos da nuvem em 18/12/2026, ainda nao gerados de verdade.
+    # HappyWan (Alibaba): ate 45 s. Referencias: imagens, videos e audios.
+    "happywan": _happywan("HappyWan", "happywan"),
+    "happywan_prime": _happywan("HappyWan Prime", "happywan-prime"),
+    # Kling 4.5 Preview: 3 a 45 s, o som sempre vem junto (o no nao tem como desligar).
+    "kling45": _vid(
+        "Kling 4.5 Preview", ["texto", "imagem", "primeiro_ultimo"], ["16:9", "9:16", "1:1", "21:9", "4:3", "3:4"],
+        ["480p", "1080p"], 3, 45,
+        texto=dict(no="Kling45TextToVideoNode", campos={"model": "kling-4.5-preview"}, prompt="model.prompt", seed="model.seed",
+                   ar=("model.aspect_ratio", ["16:9", "9:16", "1:1", "21:9", "4:3", "3:4"]),
+                   res=("model.resolution", ["480p", "1080p"]), dur=("model.duration", "int", 3, 45)),
+        imagem=dict(no="Kling45ImageToVideoNode", campos={"model": "kling-4.5-preview"}, prompt="model.prompt", seed="model.seed",
+                    res=("model.resolution", ["480p", "1080p"]), dur=("model.duration", "int", 3, 45), img="model.first_frame"),
+        primeiro_ultimo=dict(no="Kling45ImageToVideoNode", campos={"model": "kling-4.5-preview"}, prompt="model.prompt",
+                             seed="model.seed", res=("model.resolution", ["480p", "1080p"]),
+                             dur=("model.duration", "int", 3, 45), img="model.first_frame", fim="model.last_frame")),
+    # PixVerse V7: ate 60 s e 2K; referencias com imagens, videos e audios.
+    "pixverse7": _vid(
+        "PixVerse V7", ["texto", "imagem", "referencia"], _PIX7_AR, ["480p", "720p", "1080p", "2K"], 3, 60,
+        max_referencias=10, max_videos_referencia=5, max_audios_referencia=5,
+        texto=dict(no="PixverseV7TextToVideoNode", campos={"model": "PixVerse V7"}, prompt="model.prompt", seed="model.seed",
+                   ar=("model.aspect_ratio", _PIX7_AR), res=("model.quality", ["480p", "720p", "1080p", "2k"]),
+                   dur=("model.duration_seconds", "int", 3, 60), audio="model.generate_audio"),
+        imagem=dict(no="PixverseV7ImageToVideoNode", campos={"model": "PixVerse V7"}, prompt="model.prompt", seed="model.seed",
+                    res=("model.quality", ["480p", "720p", "1080p", "2k"]),
+                    dur=("model.duration_seconds", "int", 3, 60), audio="model.generate_audio", img="image"),
+        referencia=dict(no="PixverseV7ReferenceToVideoNode", campos={"model": "PixVerse V7"}, prompt="model.prompt",
+                        seed="model.seed", ar=("model.aspect_ratio", _PIX7_AR), res=("model.quality", ["480p", "720p", "1080p", "2k"]),
+                        dur=("model.duration_seconds", "int", 3, 60), audio="model.generate_audio",
+                        ref=("model.images", "image{}"), ref_video=("model.videos", "video{}"),
+                        ref_audio=("model.audios", "audio{}"))),
+    # FLUX 3.1 Video: 5 a 20 s, ate 4K, som sempre junto. Qualidade "quality" (a "fast" e a ficha ao lado).
+    "flux31video": _flux31video("FLUX 3.1 Video", "quality"),
+    "flux31fast": _flux31video("FLUX 3.1 Video Fast", "fast"),
 })
+for _k in ("kling45", "flux31video", "flux31fast"):
+    VIDEO_API[_k]["som_fixo"] = True  # sempre com som: a tela esconde a chave Sound
 
 
 VIDEO_MINIMAX_NUVEM = {
@@ -3471,7 +3544,7 @@ VIDEO_RTX = {
 def usa_motor_flux3(p) -> bool:
     return (p.modelo in MODELOS_MOTOR_FLUX3 or p.modelo in ("transformar_video", "profundidade_video")
             or (p.modelo == "video" and p.modo_video in ("ingredientes", "chaves"))
-            or (p.modelo == "musica" and getattr(p, "modelo_musica", "") in ("yue2", "yue2-cover"))
+            or (p.modelo == "musica" and getattr(p, "modelo_musica", "") in ("yue2", "yue2-cover", "ace-flash"))
             or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RTX)
             # RelayVSRConditioning e no do nucleo so a partir do ComfyUI v0.44: o v0.37 nao tem.
             or (p.modelo == "limpar_video" and p.metodo_video in METODOS_RELAYVSR)

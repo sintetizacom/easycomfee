@@ -24,6 +24,11 @@ MODELOS = {
         # O 1.5 XL Turbo (template oficial audio_ace_step1_5_xl_turbo): mesmos passos e sampler,
         # outro modelo e o codificador de 4B. Quem tem so o XL tambem gera (02/11/2026).
         "alternativas": [{"unet": "acestep_v1.5_xl_turbo_bf16.safetensors", "clip2": "qwen_4b_ace15.safetensors"}]},
+    # ACE Music V1 Flash (template oficial audio_ace_music_flash, ComfyUI 0.49): escreve a partitura e
+    # depois canta. "segundo": local, roda no segundo motor (o v0.37 nao tem os nos).
+    "ace-flash": {"rotulo": "ACE Music V1 Flash", "letra": True, "maximo": 600, "segundo": True, "max_texto": 4096,
+        "nos": ["CheckpointLoaderSimple", "AceMusicFlashGenerateABC", "TextEncodeAceMusicFlash", "EmptyAceMusicFlashLatentAudio", "ConditioningZeroOut"],
+        "pesos": {"checkpoint": ("CheckpointLoaderSimple", "ckpt_name", "ace_music_v1_flash_int8_convrot.safetensors")}},
     # Modelos de API (nos de parceiro da Comfy, creditos; so na nuvem). Nos lidos da nuvem em
     # 12/11/2026, ainda nao gerados. O preco vem do price_badge de cada no.
     "sonilo15": {"rotulo": "Sonilo Music 1.5 (API)", "letra": False, "maximo": 360, "api": True,
@@ -118,11 +123,34 @@ def resolver(info, ident, preferir_alt=False):
     return {"id": ident, "rotulo": cfg["rotulo"], "letra": cfg["letra"], "maximo": cfg["maximo"], "minimo": cfg.get("minimo", 10),
             "disponivel": not faltam, "motivo": "Missing: " + ", ".join(faltam) if faltam else "", "pesos": pesos}
 
+def _segundo_local(ident):
+    """Modelo do segundo motor quando ele e separado e sobe sob demanda: a disponibilidade vem do disco
+    (os dois motores leem a mesma pasta de modelos). None: ha um ComfyUI so, vale a lista dele."""
+    import motor_flux3
+    if motor_flux3.UNICO:
+        return None
+    cfg = MODELOS[ident]
+    base = {"id": ident, "rotulo": cfg["rotulo"], "letra": cfg["letra"], "maximo": cfg["maximo"], "minimo": cfg.get("minimo", 10)}
+    if not motor_flux3.instalado():
+        return base | {"disponivel": False, "motivo": "Missing: the second engine", "pesos": {}}
+    pesos, faltam = {}, []
+    for chave, (_, _, arquivo) in cfg["pesos"].items():
+        raiz = config.MODELOS_DIR / "checkpoints"
+        achado = next(iter(raiz.rglob(arquivo)), None) if raiz.is_dir() else None
+        if achado: pesos[chave] = str(achado.relative_to(raiz))
+        else: faltam.append(arquivo)
+    return base | {"disponivel": not faltam, "motivo": "Missing: " + ", ".join(faltam) if faltam else "", "pesos": pesos}
+
+
+def _resolver_local(info, ident):
+    return (_segundo_local(ident) if MODELOS[ident].get("segundo") else None) or resolver(info, ident)
+
+
 async def catalogo():
     try:
         # Na Comfy Cloud confere contra a lista de la (os tres abertos estao la).
         info = await comfy.info_nos()
-        lista = [resolver(info, ident) for ident in MODELOS if not MODELOS[ident].get("plenio")]
+        lista = [(resolver if comfy.na_nuvem() else _resolver_local)(info, ident) for ident in MODELOS if not MODELOS[ident].get("plenio")]
         if comfy.na_nuvem():
             return lista
     except Exception as e:
@@ -158,7 +186,7 @@ async def onde_roda() -> dict:
             # O Plenio mora no segundo motor desta maquina; nao existe na nuvem.
             lados[ident] = {"local": (await _catalogo_plenio(ident))["disponivel"], "nuvem": False}
         else:
-            r_local = resolver(local, ident) if local else None
+            r_local = _resolver_local(local, ident) if local else None
             lados[ident] = {"local": bool(r_local) and r_local["disponivel"],
                             # O que falta neste PC (nome de arquivo ou no), para a tela dizer.
                             "motivo_local": r_local["motivo"] if r_local and not r_local["disponivel"] else "",
@@ -340,7 +368,7 @@ def _pedido_cover(g, p, estilo):
 def configuracao_geracao(p):
     dur=p.duracao_musica
     descricao=p.prompt
-    if p.modelo_musica == "ace-step15" and p.vocal_musica:
+    if p.modelo_musica in ("ace-step15", "ace-flash") and p.vocal_musica:
         if p.genero_vocal_musica in GENEROS_VOCAIS:
             descricao += "\n" + GENEROS_VOCAIS[p.genero_vocal_musica]
         descricao += "\n" + dica_vocal(p)
@@ -391,6 +419,25 @@ def grafo(p, seed, pesos):
         g["latente"]=node("EmptyLatentAudio", seconds=dur, batch_size=1)
         model=["checkpoint_musica",0]; vae=["checkpoint_musica",2]; pos=["pos",0]
         steps,cfg,sampler=50,7.0,"lcm"
+    elif ident == "ace-flash":
+        # Como o template oficial: a partitura e o plano saem do primeiro no e guiam o segundo. A duracao
+        # pedida e um teto; a real vem do codificador (saida 1). Letra vazia = instrumental.
+        letra=p.letra_musica if p.vocal_musica else ""
+        if len(descricao)+len(letra) > MODELOS[ident]["max_texto"]:
+            raise ValueError("ACE Music Flash takes up to 4,096 characters of style and lyrics together: shorten the text.")
+        g["checkpoint_musica"]=node("CheckpointLoaderSimple", ckpt_name=pesos["checkpoint"])
+        comum=dict(clip=["checkpoint_musica",1], caption=descricao, lyrics=letra, duration=float(dur), seed=seed)
+        partitura=dict(abc_temperature=0.7, abc_top_k=30, abc_top_p=0.9, abc_repetition_penalty=1.005, abc_penalty_window=100, loop_depth=2)
+        g["partitura"]=node("AceMusicFlashGenerateABC", **comum, **partitura, max_abc_tokens=8192, plan_mode="generate",
+                            **{"plan_mode.plan_temperature": 1.0, "plan_mode.plan_top_k": 30, "plan_mode.plan_top_p": 0.9,
+                               "plan_mode.plan_repetition_penalty": 1.0, "plan_mode.plan_penalty_window": 0})
+        g["cond_musica"]=node("TextEncodeAceMusicFlash", **comum, **partitura, use_abc=False, plan_mode="use supplied plan",
+                              abc=["partitura",0], music_temperature=1.0, music_top_k=100, music_top_p=0.95,
+                              music_repetition_penalty=1.2, music_penalty_window=50, **{"plan_mode.plan": ["partitura",1]})
+        g["latente"]=node("EmptyAceMusicFlashLatentAudio", seconds=["cond_musica",1], batch_size=1)
+        g["neg"]=node("ConditioningZeroOut", conditioning=["cond_musica",0])
+        model=["checkpoint_musica",0]; vae=["checkpoint_musica",2]; pos=["cond_musica",0]
+        steps,cfg,sampler=15,1.0,"ab3"
     else:
         g["unet"]=node("UNETLoader", unet_name=pesos["unet"], weight_dtype="default")
         g["vae"]=node("VAELoader", vae_name=pesos["vae"])

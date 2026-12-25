@@ -3147,6 +3147,41 @@
    ]
   },
   {
+   "id": "ace_flash",
+   "nome": "ACE Music V1 Flash",
+   "tipo": "audio",
+   "descricao": "Songs with vocals in 30 languages, or instrumentals, up to 10 min: it writes the score first, then performs it. One file. Needs ComfyUI 0.49. Free for commercial use up to US$ 500,000 in yearly revenue (see the license).",
+   "vram_min_gb": 8,
+   "modos": [
+    "music (ACE Music Flash)"
+   ],
+   "nos_extras": [],
+   "requisitos": {
+    "vram_min": 8,
+    "vram_rec": 12,
+    "ram_min": 16,
+    "medido": "Measured on a 16 GB card: a 2-minute song in about 40 s."
+   },
+   "licenca": {
+    "nome": "other",
+    "url": "https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash"
+   },
+   "arquivos": [
+    {
+     "arquivo": "ace_music_v1_flash_int8_convrot.safetensors",
+     "pasta": "checkpoints",
+     "subpasta": "",
+     "repo": "Comfy-Org/ACE-Music-V1-Flash",
+     "caminho": "checkpoints/ace_music_v1_flash_int8_convrot.safetensors",
+     "opcional": false,
+     "rotulo": "ACE Music V1 Flash (int8)",
+     "tamanho": 6916029163,
+     "licenca": "other",
+     "requer_aceite": false
+    }
+   ]
+  },
+  {
    "id": "fasth3",
    "nome": "FastH3 (MiniMax H3 distilled)",
    "tipo": "video",

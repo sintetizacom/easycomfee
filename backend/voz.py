@@ -255,6 +255,22 @@ def grafo_gemini(p, seed):
             "salva": {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}}
 
 
+# Seed TTS 3.0 (Comfy Cloud), lido da nuvem em 18/12/2026, nao gerado: 538 vozes prontas; aqui as dos
+# idiomas do app (vozes_seedtts3.json). O "como dizer" vira uma marca [entre colchetes] antes do texto.
+VOZES_SEEDTTS3 = _json.loads((_pathlib.Path(__file__).with_name("vozes_seedtts3.json")).read_text(encoding="utf-8"))
+
+
+def grafo_seedtts3(p, seed):
+    idioma = VOZES_SEEDTTS3.get(p.idioma_voz) or VOZES_SEEDTTS3["English"]
+    voz = p.voz_gemini if p.voz_gemini in idioma["vozes"] else idioma["padrao"]
+    como = (p.instrucao_voz or "").strip().strip("[]")[:300]
+    texto = p.prompt.strip()[:5000]
+    return {"fala": {"class_type": "ByteDanceSeedTTS3", "inputs": {
+                "text": f"[{como}] {texto}" if como else texto, "voice": voz, "language": idioma["lingua"],
+                "speed": 1.0, "volume": 1.0, "pitch": 0, "markdown_filter": True, "seed": seed % 2147483647}},
+            "salva": {"class_type": "SaveAudio", "inputs": {"audio": ["fala", 0], "filename_prefix": _nome_saida(p)}}}
+
+
 def grafo_isolar(p):
     """Tira o ruido de fundo de uma gravacao e deixa so a voz (ElevenLabs Audio Isolation)."""
     return {"amostra": {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_voz}},

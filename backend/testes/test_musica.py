@@ -39,7 +39,7 @@ class MusicaTests(unittest.TestCase):
         for ident in [i for i in musica.MODELOS if not musica.MODELOS[i].get('plenio') and not musica.MODELOS[i].get('api')]:  # YuE2 vai pelo Plenio; os de API tem teste proprio
             p=app.PedidoGeracao(modelo='musica',modelo_musica=ident,prompt='Estilo exato',letra_musica='Letra exata',vocal_musica=True,duracao_musica=30)
             g=musica.grafo(p,42,pesos)
-            self.assertEqual(g['latente']['inputs']['seconds'],['cond_musica',1] if ident == 'minimax-music3' else 30)
+            self.assertEqual(g['latente']['inputs']['seconds'],['cond_musica',1] if ident in ('minimax-music3','ace-flash') else 30)
             if ident == 'minimax-music3':self.assertEqual(g['cond_musica']['inputs']['max_duration'],30)
             self.assertEqual(g['salva']['inputs']['audio'],['audio_musica',0])
             if ident != 'stable-audio3':self.assertEqual(g['cond_musica']['inputs']['lyrics'],'Letra exata')

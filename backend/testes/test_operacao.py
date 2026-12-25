@@ -214,6 +214,32 @@ def teste_prompt_tem_limite_de_12000_caracteres():
         A.PedidoGeracao(modelo="krea", prompt="x" * 12001)
 
 
+def test_diretor_cortes_so_aceita_todas_as_tomadas():
+    """Cinema, "One video with cuts": faltou tomada, volta vazio e a tela usa o texto simples."""
+    import prompting as P
+    assert P.separar_tomadas("SHOT 1: A wide shot shows a dog.\n\n**SHOT 2:** A close-up of\nthe same dog.", 2) == [
+        "A wide shot shows a dog.", "A close-up of the same dog."]
+    assert P.separar_tomadas("SHOT 1: A wide shot.", 2) == []
+    assert P.separar_tomadas("SHOT 1: A.\nSHOT 2: B.\nSHOT 3: C.", 2) == []
+    assert P.separar_tomadas("A paragraph with a shot 2: inside.", 2) == []
+
+
+def test_diretor_cortes_recusa_texto_sem_o_elenco(monkeypatch):
+    import asyncio
+    import prompting as P
+
+    async def executar(*_a, **_k):
+        return {}
+
+    async def texto_de(_s):
+        return "SHOT 1: A wide shot shows a plane.\nSHOT 2: A close-up of the plane."
+    monkeypatch.setattr(P.comfy, "executar", executar)
+    monkeypatch.setattr(P.comfy, "texto_de", texto_de)
+    planos = [("Wide shot", ""), ("Close-up", "")]
+    assert asyncio.run(P.diretor_cortes("@image1 flies", planos, "")) == []
+    assert len(asyncio.run(P.diretor_cortes("a plane flies", planos, ""))) == 2
+
+
 def test_diretor_mantem_as_tags_das_imagens():
     """Cinema Studio, Director mode: o LLM nao ve as imagens e trocava "@image1" (um aviao)
     por "a lone figure"; o close-up saia uma pessoa. A tag perdida volta para o texto."""
@@ -223,3 +249,68 @@ def test_diretor_mantem_as_tags_das_imagens():
     assert P._manter_tags("@image1 meets @image2", "Two people talk.").startswith("@image1 and @image2 from the reference images:")
     assert P._manter_tags("@image1 flies", "@image1 glides low.") == "@image1 glides low."
     assert P._manter_tags("a plane flies", "A plane glides.") == "A plane glides."
+
+
+def test_decode_ltx_cabe_na_placa():
+    """Video longo do LTX 2.5: o ladrilho de 512 nao cabia em 16 GB e a etapa final levava de 3 a 10 min."""
+    import workflows as W
+
+    def ladrilho(segundos, vram):
+        g = W.gerar_video_ltx("x", 1, 1280, 704, segundos)
+        dec = W.ajustar_decode_ltx(g, vram)["decodifica"]["inputs"]
+        assert (dec["temporal_size"], dec["overlap"]) == (4096, 64)
+        return dec["tile_size"]
+    assert [ladrilho(s, 15.9) for s in (5, 7, 10, 15)] == [512, 512, 448, 320]
+    assert ladrilho(15, 31.8) == 512 and ladrilho(10, 8) == 256
+    assert ladrilho(10, None) == 512
+    # As referencias ja decodificam em pedacos curtos: ficam como estao.
+    g = W.gerar_video_ltx_msr("x", 1, ["a.png"], largura=1280, altura=704, duracao=10)
+    assert W.ajustar_decode_ltx(g, 15.9)["decodifica"]["inputs"]["tile_size"] == 512
+
+
+def _desligar_simulado(monkeypatch, fechou):
+    """Chama /api/desligar sem fechar nada de verdade; devolve a resposta e o que o vigia faria."""
+    import motores
+    pausa_ao_fechar = []
+
+    async def fora_do_ar(self, *a, **k):
+        raise httpx.ConnectError("x")
+
+    class Laco:
+        def call_later(self, *a):
+            pass
+    monkeypatch.setattr(A, "_geracao_em_andamento", lambda: False)
+    monkeypatch.setattr(httpx.AsyncClient, "get", fora_do_ar)
+    monkeypatch.setattr(motores, "GERENCIADO", True)
+    monkeypatch.setattr(motores, "desligar", lambda: pausa_ao_fechar.append(motores._pausa.is_set()) or fechou)
+    monkeypatch.setattr(motores, "desligar_segundo", lambda porta: None)
+    monkeypatch.setattr(motores, "_limpar", lambda: {"acao": "relancou"})
+
+    async def rodar():
+        real = asyncio.get_running_loop
+        monkeypatch.setattr(A.asyncio, "to_thread", _direto)
+        monkeypatch.setattr(A.asyncio, "get_running_loop", lambda: Laco())
+        try:
+            return await A.desligar()
+        finally:
+            monkeypatch.setattr(A.asyncio, "get_running_loop", real)
+    try:
+        return asyncio.run(rodar()), pausa_ao_fechar, motores.limpar()["acao"]
+    finally:
+        motores._pausa.clear()
+
+
+async def _direto(f, *a):
+    return f(*a)
+
+
+def test_desligar_pausa_o_vigia(monkeypatch):
+    """O vigia religava o ComfyUI entre fechar o motor e o app sair."""
+    r, pausa, vigia = _desligar_simulado(monkeypatch, True)
+    assert pausa == [True] and vigia == "nada"
+    assert r["motores_fechados"] and not r["motor_aberto"]
+
+
+def test_desligar_avisa_quando_o_motor_fica_aberto(monkeypatch):
+    r, _, _ = _desligar_simulado(monkeypatch, False)
+    assert not r["motores_fechados"] and r["motor_aberto"]

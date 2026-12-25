@@ -274,6 +274,7 @@ async def esta_vivo() -> bool:
 # Nos do nucleo que so existem a partir de certa versao do ComfyUI (a primeira em que o app os
 # testou). O app nao atualiza o ComfyUI de quem instalou: sem isto, a pessoa via o erro cru do motor.
 VERSAO_MINIMA = {
+    **dict.fromkeys(("AceMusicFlashGenerateABC", "TextEncodeAceMusicFlash", "EmptyAceMusicFlashLatentAudio"), "0.49"),
     **dict.fromkeys(("Ideogram46MagicPrompt", "Ideogram46Snapback", "Ideogram4Scheduler",
                      "ReferenceMultiLatent", "TextEncodeMingImageEdit",
                      "LTXVAddGeneratedKeyframes", "LTXVGeneratedKeyframesToGuides",

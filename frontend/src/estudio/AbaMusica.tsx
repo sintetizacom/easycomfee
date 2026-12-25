@@ -18,6 +18,7 @@ type ModeloMusica = { id: string; rotulo: string; letra: boolean; maximo: number
 const DESCRICOES: Record<string, string> = {
   'minimax-music3': 'Full songs with vocals and lyrics, radio quality. Up to 5 min.',
   'ace-step15': 'Fast songs with vocals and lyrics, many genres and languages. Up to 10 min.',
+  'ace-flash': 'Writes the score, then sings it: songs with vocals in 30 languages, or instrumental. Up to 10 min.',
   'stable-audio3': 'Instrumentals, loops and sound design. No vocals.',
   yue2: 'YuE2 via Plenio: AI-written lyrics, review the lyrics and score, mastered song. Non-commercial.',
   'yue2-cover': 'A cover of a recording: same melody, your style, original or new lyrics. Non-commercial.',
@@ -27,6 +28,7 @@ const DESCRICOES: Record<string, string> = {
 const ETIQUETAS: Record<string, string[]> = {
   'minimax-music3': ['Vocals', 'Lyrics'],
   'ace-step15': ['Vocals', 'Lyrics', 'Guide track'],
+  'ace-flash': ['Vocals', 'Lyrics', 'New'],
   'stable-audio3': ['Instrumental', 'Sound design'],
   yue2: ['Vocals', 'Lyrics review'],
   'yue2-cover': ['Cover'],
@@ -130,6 +132,7 @@ export default function AbaMusica() {
     genero_vocal_musica: genero, encerramento_musica: final, margem_musica: 10,
     ...(modelo === 'ace-step15' ? { bpm_musica: Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(bpm) || 120)), tonalidade_musica: tom, idioma_musica: idioma,
       ...(guia ? { referencia_musica: guia.nome, transformacao_musica: transformacao } : {}) } : {}),
+    ...(modelo === 'ace-flash' ? { idioma_musica: idioma } : {}),
   }
   const custo = useCusto(cfg?.disponivel ? pedido : null)
   const pronto = !!cfg?.disponivel && !!prompt.trim() && (!comVoz || !!letra.trim())
@@ -268,7 +271,7 @@ export default function AbaMusica() {
             <label className="hf-ctrl"><small>Key</small><select value={tom} onChange={(e) => setTom(e.target.value)}>
               {(['major', 'minor'] as const).flatMap((m) => NOTAS.map((n) => <option key={n + m} value={`${n} ${m}`}>{n} {m}</option>))}</select></label>
           </>}
-          {comVoz && modelo === 'ace-step15' && <>
+          {comVoz && (modelo === 'ace-step15' || modelo === 'ace-flash') && <>
             <label className="hf-ctrl"><small>Voice</small><select value={genero} onChange={(e) => setGenero(e.target.value)}>
               <option value="livre">Any</option><option value="feminino">Female</option><option value="masculino">Male</option></select></label>
             <label className="hf-ctrl"><small>Lyrics language</small><select value={idioma} onChange={(e) => setIdioma(e.target.value)}>

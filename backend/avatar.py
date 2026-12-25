@@ -129,6 +129,8 @@ API = {
     "pruna_avatar": {"rotulo": "Pruna P-Video-2 Pro Avatar", "limite": 60.0},
     # Lidos da nuvem em 06/12/2026, nao gerados. Os nos nao dizem o limite: teto prudente de 60 s.
     "omnihuman2": {"rotulo": "ByteDance OmniHuman 2.0", "limite": 60.0},
+    # Fabric 2.0 (lido da nuvem em 18/12/2026, nao gerado): feito para falas longas, ate 5 min (dito no no).
+    "fabric2": {"rotulo": "VEED Fabric 2.0", "limite": 300.0},
     "fabric_h3": {"rotulo": "VEED Fabric H3", "limite": 60.0},
 }
 
@@ -180,6 +182,10 @@ def grafo_api(p, seed: int, prefixo: str):
         no = {"class_type": "ByteDanceTalkingAvatarNode", "inputs": {
             "model": "OmniHuman 2.0", "model.image": foto, "model.audio": fala, "model.prompt": p.prompt or "",
             "model.seed": seed % 2147483647}}
+    elif p.modelo_avatar == "fabric2":
+        # Sem texto: so a foto e a fala. O video dura o audio.
+        no = {"class_type": "VeedFabric2Node", "inputs": {
+            "image": foto, "audio": fala, "resolution": "1080p", "seed": seed % 2147483647}}
     elif p.modelo_avatar == "fabric_h3":
         # O texto dirige gestos, objetos, emocao e camera; o video dura o audio.
         no = {"class_type": "VeedFabricH3Node", "inputs": {
@@ -191,7 +197,7 @@ def grafo_api(p, seed: int, prefixo: str):
         "fala": {"class_type": "LoadAudio", "inputs": {"audio": p.referencia_avatar}},
         "gera": no,
         "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}},
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}},
     }
 
 

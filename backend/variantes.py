@@ -91,15 +91,20 @@ def disponiveis(ace_turbo: bool = False, ace_xl: bool = False) -> dict:
     return r
 
 
+def versao_flux3(pedido) -> str | None:
+    """A versao do FLUX 3 que vai rodar: a pedida, se instalada, ou a padrao."""
+    achados = achar_flux3()
+    pedida = getattr(pedido, "variante", "") or padrao("flux3", set(achados))
+    return pedida if pedida in achados else ("base" if "base" in achados else next(iter(achados), None))
+
+
 def aplicar(g: dict, pedido) -> None:
     """Troca o FLUX 3 do grafo pela versao pedida (ou pela padrao) e acerta os ajustes."""
     unets = [n for n in g.values() if n.get("class_type") == "UNETLoader"
              and str(n["inputs"].get("unet_name", "")).replace("\\", "/").split("/")[-1] == FLUX3_NOME_BASE]
     if not unets:
         return
-    achados = achar_flux3()
-    pedida = getattr(pedido, "variante", "") or padrao("flux3", set(achados))
-    versao = pedida if pedida in achados else ("base" if "base" in achados else next(iter(achados), None))
+    achados, versao = achar_flux3(), versao_flux3(pedido)
     if versao is None:
         return  # nenhuma reconhecida pelo tamanho: o grafo fica como esta
     for n in unets:
@@ -115,6 +120,48 @@ def aplicar(g: dict, pedido) -> None:
             e["cfg"] = ajustes["cfg"]
         if "sampler_name" in e and isinstance(e["sampler_name"], str):
             e["sampler_name"] = ajustes["sampler"]
+
+
+# ---- Modo rapido (EasyCache, no nativo do ComfyUI, 25/12/2026) ----------------
+# Reaproveita o resultado de passos parecidos em vez de calcular todos. O valor e o
+# reuse_threshold medido na 5070 Ti com 3 cenas por modelo a 1024x1024, mesma seed:
+#   FLUX 3 base 26,6 -> 17,4 s | FLUX 2 Klein 32,3 -> 22,4 s | MOSS 11,9 -> 8,9 s.
+# O Qwen Image 2.1 ficou FORA de proposito: ganhava 41%, mas borrava texto pequeno.
+# So texto -> imagem: com referencias o grafo e outro e nao foi medido.
+RAPIDO = {"flux3": 0.10, "klein": 0.10, "moss": 0.20}
+# Video: so o MiniMax H3 em Quality (40 passos): 131 -> 90 s em 3 s a 864x480 (2 cenas).
+# Nos destilados (LTX 2.5, H3 turbo e Pika, 6 a 8 passos) o EasyCache nao pula nada.
+RAPIDO_H3 = 0.10
+RAPIDO_H3_MODOS = ("texto", "imagem", "primeiro_ultimo")
+
+
+def limiar_rapido(p) -> float | None:
+    """O limiar do EasyCache para este pedido, ou None quando o modo rapido nao vale."""
+    if not getattr(p, "modo_rapido", False):
+        return None
+    if p.modelo == "video":
+        h3 = (p.modelo_video == "minimax" and not p.turbo and not p.estilo_h3
+              and p.modo_video in RAPIDO_H3_MODOS)
+        return RAPIDO_H3 if h3 else None
+    if p.modelo not in RAPIDO or p.referencias or p.nativo_4k:
+        return None
+    if p.modelo == "flux3" and versao_flux3(p) == "rapida":
+        return None  # a destilada ja pula passos por conta propria
+    return RAPIDO[p.modelo]
+
+
+def aplicar_rapido(g: dict, pedido) -> bool:
+    """Poe o EasyCache entre o modelo (com LoRA, se houver) e quem amostra."""
+    limiar = limiar_rapido(pedido)
+    if limiar is None:
+        return False
+    alvos = [k for k, n in g.items() if n.get("class_type") in ("KSampler", "BasicGuider", "CFGGuider")]
+    for k in alvos:
+        g[f"rapido_{k}"] = {"class_type": "EasyCache", "inputs": {
+            "model": g[k]["inputs"]["model"], "reuse_threshold": limiar,
+            "start_percent": 0.15, "end_percent": 0.95, "verbose": False}}
+        g[k]["inputs"]["model"] = [f"rapido_{k}", 0]
+    return bool(alvos)
 
 
 # ---- LTX 2.5 em GGUF (placas AMD e de 12 GB, 16/11/2026) --------------------

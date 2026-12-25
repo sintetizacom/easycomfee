@@ -76,6 +76,7 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   const faltaInstalar = useFaltaInstalar()
   const valorSelect = useValor(ehPika ? 'minimax-pika' : motor, apiGeradores.some((g) => g.id === motor))
   const [turbo, setTurbo] = useState(true)
+  const [rapido, setRapido] = useLembrado('video.modo_rapido', '')
   // LTX 2.5 DFR (production quality, GPU only) and its 48 fps pass.
   const [dfr, setDfr] = useState(false)
   const [dfr48, setDfr48] = useState(true)
@@ -192,14 +193,19 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
   // como no guia de 03/11/2026: base a 480p/5 s, x(segundos/5)^1.57, x2,7 em 720p.
   const estiloOk = estiloH3 === 'singularity' && modoOk !== 'referencia' ? 'cinema' : estiloH3
   const estiloPedido = h3Local && (estiloOk === 'pika' || estiloOk === 'singularity') ? estiloOk : ''
+  // Modo rapido (EasyCache): so no Quality (40 passos), onde ha passos a pular (variantes.RAPIDO_H3).
+  const podeRapido = h3Local && estiloOk === 'qualidade' && ['texto', 'imagem', 'primeiro_ultimo'].includes(modoOk)
+  const rapidoOk = podeRapido && rapido === 'sim'
   const h3Segundos = h3Local ? Math.round(({ cinema: 87, pika: 63, singularity: 57, qualidade: 400 }[estiloOk])
-    * Math.pow(duracaoOk / 5, 1.57) * (resolucaoOk === '720p' ? 2.7 : 1)) : 0
+    * Math.pow(duracaoOk / 5, 1.57) * (resolucaoOk === '720p' ? 2.7 : 1)
+    * (rapidoOk ? 0.7 : 1)) : 0
   // Para o preco, imagem que ainda falta vira um nome qualquer: so os campos contam.
   const custo = useCusto({ rascunho_video: rascunho, estilo_h3: estiloPedido,
     modelo: 'video', modelo_video: motorPedido, turbo, modo_video: modoOk, prompt: prompt || 'x', proporcao: '1:1',
     proporcao_video: proporcaoOk, resolucao_video: resolucaoOk, duracao_video: duracaoOk, com_audio: audio,
     referencias: modoOk === 'texto' ? [] : ehPose ? nomesRefs : ehRef ? (nomesRefs.length ? nomesRefs : ['a.png']) : [inicio?.nome ?? 'a.png', fim?.nome ?? 'b.png'],
         ...(dfrOk ? { dfr: true, dfr_temporal: dfr48 } : {}),
+        ...(rapidoOk ? { modo_rapido: true } : {}),
         ...(ehPose && videoPose ? { referencias_video: [`entrada:${videoPose.nome}`] } : {}),
   })
 
@@ -239,6 +245,7 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
         ...camposLora,
         ...(ehRef && motor === 'ltx' && fundo ? { fundo_referencia: fundo.nome } : {}),
         ...(dfrOk ? { dfr: true, dfr_temporal: dfr48 } : {}),
+        ...(rapidoOk ? { modo_rapido: true } : {}),
         ...(ehPose && videoPose ? { referencias_video: [`entrada:${videoPose.nome}`] } : {}),
         ...(ehChaves ? { quadros_referencias: chavesOk.map((c) => quadroChave(c.seg, duracaoOk) + 1), forca_chaves: forcaChaves } : {}),
       } as Parameters<typeof api.gerar>[0])
@@ -298,6 +305,11 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
             <Chips rotulo="Speed" opcoes={[{ id: 1, rotulo: 'Turbo · 8 steps' }, { id: 0, rotulo: 'Quality · 40 steps' }]}
               valor={turbo ? 1 : 0} aoMudar={(v) => setTurbo(v === 1)} />
           ))}
+          {podeRapido && (
+            <Chips rotulo="Fast mode" valor={rapido === 'sim' ? 'sim' : ''} aoMudar={setRapido} opcoes={[
+              { id: '', rotulo: 'Off' },
+              { id: 'sim', rotulo: 'On', dica: 'About 30% less time. Small details may change; same seed, almost the same video' }]} />
+          )}
           {motor === 'ltx' && !naNuvem && modoOk === 'imagem' && (<>
             <Chips rotulo="Quality" valor={dfr ? 1 : 0} aoMudar={(v) => setDfr(v === 1)}
               opcoes={[{ id: 0, rotulo: 'Standard' }, { id: 1, rotulo: 'DFR · production', dica: 'Detail keyframes every second, then a 2x detail pass: sharper, slower' }]} />
@@ -434,7 +446,7 @@ export default function AbaVideo({ apiGeradores = [], apiOcultos = [], naNuvem =
               <input type="range" min={dMin} max={dMax} value={duracaoOk} onChange={(e) => setDuracao(Number(e.target.value))} aria-label="Length" />
             </label>
           </div>
-          <div className="hf-campo" style={(gApi as { sem_audio?: boolean } | undefined)?.sem_audio ? { display: 'none' } : undefined}><span>Sound</span>
+          <div className="hf-campo" style={((g) => g?.sem_audio || g?.som_fixo)(gApi as { sem_audio?: boolean; som_fixo?: boolean } | undefined) ? { display: 'none' } : undefined}><span>Sound</span>
             <label className="hf-toggle"><input type="checkbox" checked={audio} onChange={(e) => setAudio(e.target.checked)} /> Audio</label>
           </div>
           </div>

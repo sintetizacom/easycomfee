@@ -167,6 +167,7 @@
       ],
       "filename_prefix": "video",
       "format": "auto",
+      "format.codec": "auto",
       "codec": "auto"
     }
   }

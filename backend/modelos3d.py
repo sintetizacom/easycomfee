@@ -72,10 +72,10 @@ MODELOS = {
                   _chave("pose_t", "T/A pose", False, "For people and characters."),
                   _chave("sem_luz", "Remove baked light", False, "Texture without painted-in shadows."),
               ]},
-    "meshy": {"rotulo": "Meshy 7.1", "no": "MeshyImageToModelNode", "saida_glb": 2, "modos": ["imagem", "vistas"], "no_vistas": "MeshyMultiImageToModelNode", "saida_vistas": 2,
+    "meshy": {"rotulo": "Meshy 7.5", "no": "MeshyImageToModelNode", "saida_glb": 2, "modos": ["imagem", "vistas"], "no_vistas": "MeshyMultiImageToModelNode", "saida_vistas": 2,
               "resumo": "Clean topology, textures up to 8K, character poses.", "pontos": ["Clean topology", "8K textures", "A/T pose"],
               "ajustes": [
-                  _sel("versao", "Version", [("meshy-7.1", "7.1"), ("meshy-7", "7"), ("meshy-6", "6"), ("latest", "Latest")], "meshy-7.1"),
+                  _sel("versao", "Version", [("meshy-7.5", "7.5 (newest)"), ("meshy-7.1", "7.1"), ("meshy-7", "7"), ("meshy-6", "6"), ("latest", "Latest")], "meshy-7.5"),
                   _sel("topologia", "Topology", [("triangle", "Triangles"), ("quad", "Quads")], "triangle"),
                   _sel("faces", "Face target", [("10000", "10K"), ("30000", "30K"), ("100000", "100K"), ("300000", "300K")], "100000"),
                   _sel("simetria", "Symmetry", [("auto", "Auto"), ("on", "On"), ("off", "Off")], "auto"),
@@ -84,6 +84,25 @@ MODELOS = {
                   _chave("pbr", "PBR materials", True),
                   _chave("ultra", "Ultra detail pass", False, "Extra refinement of the surface. Costs more."),
               ]},
+    # Hi3D 3.0 e Seed3D 3.0: nos lidos da nuvem em 18/12/2026, ainda nao gerados de verdade.
+    "hi3d": {"rotulo": "Hi3D 3.0", "no": "Hi3DImageToModelNode", "saida_glb": 0, "modos": ["imagem"],
+             "resumo": "From a quick draft to very dense meshes, with PBR textures.", "pontos": ["Cheap drafts", "Up to 5M faces", "PBR textures"],
+             "ajustes": [
+                 _sel("nivel", "Quality", [("Flash", "Flash (fast draft)"), ("Quality", "Quality (up to 2M faces)"), ("Master", "Master (up to 5M faces)")], "Flash",
+                      "Master costs several times more: check the price on the button."),
+                 _sel("faces", "Face count", [("100000", "100K"), ("500000", "500K"), ("1000000", "1M"), ("2000000", "2M"), ("5000000", "5M (Master)")], "500000",
+                      "Quality and Master only; Flash picks it by itself."),
+                 _chave("pbr", "PBR materials", True),
+                 _chave("recorte", "Remove the background", True),
+             ]},
+    "seed3d": {"rotulo": "Seed3D 3.0", "no": "ByteDanceSeed3DImageToModel", "saida_glb": 0, "modos": ["imagem", "vistas"], "saida_vistas": 0,
+               "resumo": "ByteDance: fine surface detail and 4K or 8K PBR textures. Always textured.", "pontos": ["Fine detail", "8K textures", "Several views"],
+               "ajustes": [
+                   _sel("nivel", "Geometry", [("low", "Low (300K faces)"), ("medium", "Medium (500K)"), ("high", "High (1.5M)"), ("xhigh", "Very high (2M)"), ("ultra", "Ultra (2.5M)")], "medium",
+                        "Fine relief starts at High. Ultra costs several times more."),
+                   _sel("detalhe", "Surface", [("micro", "Fine detail"), ("smooth", "Smooth")], "micro", "High and above."),
+                   _sel("textura_resolucao", "Texture size", [("4k", "4K"), ("8k", "8K")], "4k"),
+               ]},
     # Relevo (Meshy): uma foto ou arte vira um relevo para gravar (laser, CNC) ou imprimir em 3D.
     # Saidas do no: 0 GLB, 1 STL, 2 OBJ, 3 FBX, 4 USDZ, 5 3MF. "Textured" = colorir com a foto.
     "meshy_relevo": {"rotulo": "Meshy Relief", "no": "MeshyImageToReliefNode", "saida_glb": 0, "modos": ["imagem"], "relevo": True,
@@ -249,6 +268,24 @@ def grafo(modelo, imagem, texturizar=True, seed=42, prefixo="editor/modelo3d", p
             "texture_mode": "Default", "TAPose": aj["pose_t"], "hd_texture": aj["hd"], "texture_delight": aj["sem_luz"],
             "use_original_alpha": False, "addon_highpack": False, "bbox_width": 0, "bbox_height": 0,
             "bbox_length": 0, "height_cm": 0}}
+    elif modelo == "hi3d":
+        n = aj["nivel"]
+        ent = {"image": ["imagem", 0], "model": n, "model.remove_background": aj["recorte"], "model.format": "GLB", "model.seed": seed32,
+               "model.texture": ("texture + PBR" if aj["pbr"] else "texture") if texturizar else "geometry only"}
+        if n != "Flash":
+            ent["model.face_count"] = min(int(aj["faces"]), 5000000 if n == "Master" else 2000000)
+        g["gera"] = {"class_type": cfg["no"], "inputs": ent}
+    elif modelo == "seed3d":
+        n = aj["nivel"]
+        ent = {"image_front": ["imagem", 0], "geometry_quality": n, "texture_resolution": aj["textura_resolucao"],
+               "geometry_quality.face_count": {"low": 300000, "medium": 500000, "high": 1500000, "xhigh": 2000000, "ultra": 2500000}[n],
+               "file_format": "glb", "seed": seed32}
+        if n in ("high", "xhigh", "ultra"):
+            ent["geometry_quality.geometry_detail"] = aj["detalhe"]
+        for k, campo in (("esquerda", "image_left"), ("costas", "image_back"), ("direita", "image_right")):
+            if k in extras:
+                ent[campo] = ref(k)
+        g["gera"] = {"class_type": cfg["no"], "inputs": ent}
     elif modelo == "tencent" and aj["versao"] == "3.6":
         entrada = {"image": ["imagem", 0], "face_count": int(aj["faces"]), "seed": seed32}
         if texturizar:

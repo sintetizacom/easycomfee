@@ -250,6 +250,13 @@ class PedidoGeracao(Pedido):
     def _refs(cls, v: list[str]) -> list[str]:
         return [_referencia_segura(r) for r in v]
 
+    @model_validator(mode="after")
+    def _duracao_longa(self):
+        """Acima de 30 s so os modelos de API que vao alem; nos da placa encheria a memoria."""
+        if self.duracao_video > 30 and presets.VIDEO_API.get(self.modelo_video, {}).get("duracao_max", 0) <= 30:
+            raise ValueError("This model makes up to 30 seconds per video.")
+        return self
+
     @field_validator("fundo_referencia", "referencia_voz", "referencia_musica", "referencia_avatar", mode="after")
     @classmethod
     def _ref(cls, v: str | None) -> str | None:
@@ -257,7 +264,7 @@ class PedidoGeracao(Pedido):
 
     encerramento_musica: str = Field("original", pattern="^(original|natural|fade)$")
     margem_musica: float = Field(10.0, ge=0, le=10)
-    modelo_musica: str = Field("minimax-music3", pattern="^(minimax-music3|stable-audio3|ace-step15|yue2|yue2-cover|sonilo15|pika-music|elevenlabs-sfx)$")
+    modelo_musica: str = Field("minimax-music3", pattern="^(minimax-music3|stable-audio3|ace-step15|yue2|yue2-cover|ace-flash|sonilo15|pika-music|elevenlabs-sfx)$")
     # So o YuE2 (Plenio): um dos estilos prontos do pedido, ou "none".
     estilo_musica: str = Field("none", max_length=120)
     # Revisao antes de gerar (YuE2): "direto" gera sem parar; "letra" e
@@ -284,9 +291,9 @@ class PedidoGeracao(Pedido):
     idioma_referencia_voz: str = Field("Portuguese", pattern="^(Portuguese|English|Spanish|German|Italian|French|Japanese|Chinese|Korean)$")
     modo_voz: str = Field("narrar", pattern="^(narrar|criar|clonar|limpar)$")
     # "auto": a voz segue o motor (OmniVoice local, Qwen3-TTS na nuvem). "elevenlabs": so na Comfy Cloud.
-    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio|gemini)$")
+    modelo_voz: str = Field("auto", pattern="^(auto|elevenlabs|breeze|fish|heygen|seedaudio|gemini|seedtts3)$")
     # Modelo 3D por API (aba 3D): tripo | meshy; com ou sem textura.
-    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo|idol|ultratex)$")
+    modelo_3d: str = Field("tripo", pattern="^(tripo|tripo_texto|tencent|rodin|meshy|meshy_relevo|hi3d|seed3d|idol|ultratex)$")
     textura_3d: bool = True
     # Ajustes do modelo 3D (cada um tem os seus; ver modelos3d.MODELOS). Valores fora das opcoes viram o padrao.
     ajustes_3d: dict[str, str | int | float | bool] = Field(default_factory=dict)
@@ -307,7 +314,7 @@ class PedidoGeracao(Pedido):
     referencia_avatar: str = ""
     duracao_avatar: float = 0.0
     # Dois motores na aba Avatar, para comparar (14/10/2026).
-    modelo_avatar: str = Field("longcat", pattern="^(longcat|ltx23|kling|heygen|heygen6|heygen6turbo|aurora2|pruna_avatar|omnihuman2|fabric_h3|sync|veed)$")
+    modelo_avatar: str = Field("longcat", pattern="^(longcat|ltx23|kling|heygen|heygen6|heygen6turbo|aurora2|pruna_avatar|omnihuman2|fabric2|fabric_h3|sync|veed)$")
     vertical_avatar: bool = False
     # Separar faixas: a musica vem da galeria (id) ou de um envio (refaudio_).
     separar_item: int = 0
@@ -332,7 +339,7 @@ class PedidoGeracao(Pedido):
     # Gemini TTS: o nome completo da voz (voz.VOZES_GEMINI); fora da lista vira a padrao do idioma.
     voz_gemini: str = Field("", max_length=120)
     # Genjutsu: referencias[0] e o video ("entrada:..."), o resto sao imagens.
-    modelo_genjutsu: str = Field("wan_animate2", pattern="^(wan_animate2|wan22_replace|h3_swap|higgsfield|kling_omni|aleph2|luma_edit|kling4_edit|wan27_edit|grok_edit|beeble_edit|viggle)$")
+    modelo_genjutsu: str = Field("wan_animate2", pattern="^(wan_animate2|wan22_replace|h3_swap|higgsfield|kling_omni|aleph2|luma_edit|kling4_edit|wan27_edit|grok_edit|beeble_edit|viggle|recast_pro)$")
     # So o MiniMax H3 Character Swap: quem sai do video (texto para o SAM 3),
     # se o Gemini escreve o prompt (pago, centavos) e o atalho Turbo.
     alvo_genjutsu: str = Field("person", max_length=120)
@@ -411,7 +418,7 @@ class PedidoGeracao(Pedido):
     # na mesma ordem, e quanto cada imagem prende o seu quadro.
     quadros_referencias: list[int] = []
     forca_chaves: float = Field(0.7, ge=0.3, le=1.0)
-    duracao_video: int = Field(5, ge=1, le=30)
+    duracao_video: int = Field(5, ge=1, le=60)  # ate 60 s: PixVerse V7 (cada modelo corta no seu teto)
     # LTX Shot Edit: o numero do quadro (contado de 0) que a imagem editada substitui.
     quadro_edicao: int = Field(0, ge=0, le=240)
     com_audio: bool = True
@@ -436,6 +443,8 @@ class PedidoGeracao(Pedido):
     resolucao_video: str = "480p"
     # Versao do modelo (variantes.py): FLUX 3 "base"/"rapida", ACE-Step "turbo"/"xl". Vazio = padrao.
     variante: str = Field("", pattern="^(|base|rapida|turbo|xl|rmbg3)$")
+    # Modo rapido (EasyCache): so nos modelos medidos (variantes.RAPIDO), na placa.
+    modo_rapido: bool = False
     # Seedance 2.5: rascunho (480p, devolve o id) e o final em 1080p a partir dele.
     rascunho_video: bool = False
     rascunho_id: str = Field("", pattern=r"^[\w.:-]{0,160}$")
@@ -813,6 +822,8 @@ async def montar(tarefa: Tarefa):
         if not comfy.na_nuvem():  # LTX 2.5 em GGUF (AMD / 12 GB): so no motor local
             await asyncio.to_thread(variantes.aplicar_ltx25_gguf, g)
         await _aplicar_lora_usuario(g, tarefa.pedido)
+        if not comfy.na_nuvem():  # por ultimo: o EasyCache envolve o modelo ja com a LoRA
+            variantes.aplicar_rapido(g, tarefa.pedido)
     return g
 
 
@@ -1013,7 +1024,7 @@ async def _montar(tarefa: Tarefa):
     if p.modelo == "voz":
         tarefa.largura = tarefa.altura = 0
         tarefa.prompt_final = p.prompt
-        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini"):
+        if p.modo_voz == "limpar" or p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini", "seedtts3"):
             if not comfy.na_nuvem():
                 raise ValueError("This voice tool runs on Comfy Cloud: switch the engine to Comfy Cloud.")
             if p.modo_voz == "limpar":
@@ -1028,6 +1039,8 @@ async def _montar(tarefa: Tarefa):
                 return voz.grafo_seed(p, seed)
             if p.modelo_voz == "gemini":
                 return voz.grafo_gemini(p, seed)
+            if p.modelo_voz == "seedtts3":
+                return voz.grafo_seedtts3(p, seed)
             return voz.grafo_elevenlabs(p, seed)
         return voz.grafo_nuvem(p, seed) if comfy.na_nuvem() else voz.grafo(p, seed)
 
@@ -2511,6 +2524,9 @@ def _faltou_memoria_ao_decodificar(erro: Exception) -> bool:
 
 async def _rodar(tarefa, grafo: dict, **espera):
     """Envia e espera; se a decodificacao final estourar a memoria, refaz so ela, mais leve."""
+    if not comfy.na_nuvem() and any(n.get("class_type") == "EmptyLTXVLatentVideo" for n in grafo.values()):
+        import maquina
+        grafo = workflows.ajustar_decode_ltx(grafo, (await maquina.detectar()).get("vram_gb"))
     for tentativa in (0, 1, 2):
         try:
             await submeter(tarefa, grafo)
@@ -3293,14 +3309,20 @@ async def desligar():
             if q.get("queue_running") or q.get("queue_pending"):
                 raise HTTPException(409, "ComfyUI is still working on something. Wait for it to finish first.")
     fechou = False
-    if motores.pode_religar():
-        await asyncio.to_thread(motores.desligar)
-        if not motor_flux3.UNICO:
-            await asyncio.to_thread(motores.desligar_segundo, urlsplit(comfy.BASE_FLUX3).port)
-        fechou = True
+    gerenciado = motores.pode_religar()
+    if gerenciado:
+        # Sem a pausa, o vigia via o motor fechado e o religava antes de o app sair (25/12/2026).
+        motores._pausa.set()
+        try:
+            fechou = await asyncio.to_thread(motores.desligar)
+            if not motor_flux3.UNICO:
+                await asyncio.to_thread(motores.desligar_segundo, urlsplit(comfy.BASE_FLUX3).port)
+        except Exception:
+            motores._pausa.clear()  # o app continua de pe: o vigia volta a cuidar do motor
+            raise
     # Responde antes de sair: a tela precisa receber a confirmacao.
     asyncio.get_running_loop().call_later(1.0, os._exit, 0)
-    return {"ok": True, "motores_fechados": fechou}
+    return {"ok": True, "motores_fechados": fechou, "motor_aberto": gerenciado and not fechou}
 
 
 @app.post("/api/liberar-memoria")
@@ -3369,7 +3391,7 @@ def _eh_api(p: PedidoGeracao) -> bool:
         p.modelo == "reluz" and p.metodo_luz == "nuvem") or (p.modelo == "avatar" and p.modelo_avatar in avatar.API) or (
         p.modelo == "genjutsu" and not genjutsu.MODELOS[p.modelo_genjutsu]["aberto"]) or (
         p.modelo == "limpar_video" and p.metodo_video in presets.METODOS_API_VIDEO) or (
-        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini") or p.modo_voz == "limpar")) or (
+        p.modelo == "voz" and (p.modelo_voz in ("elevenlabs", "breeze", "fish", "heygen", "seedaudio", "gemini", "seedtts3") or p.modo_voz == "limpar")) or (
         p.modelo == "modelo3d" and p.modelo_3d not in ("idol", "ultratex")) or (
         p.modelo == "musica" and bool(musica.MODELOS.get(p.modelo_musica, {}).get("api"))) or (
         p.modelo == "video" and (p.modelo_video in presets.VIDEO_API
@@ -3952,6 +3974,7 @@ async def _modelos_base():
                                               "segundos_estimados")},
                 "honra_negativo": presets.honra_negativo(k),
                 "referencia_personagem": k in ("krea", "kroma", "kroma_foto"),
+                "modo_rapido": k in variantes.RAPIDO,
                 **({"nativo_4k": v["nativo_4k"]} if "nativo_4k" in v else {})}
                for k, v in presets.SIMPLE.items()]
     ideogram = {"id": "ideogram",
@@ -4248,7 +4271,7 @@ async def _modelos_base():
     video_api = [{"id": k, "rotulo": v["rotulo"], "nuvem": True, "modos": v["modos"],
                   "proporcoes": v["proporcoes"], "resolucoes": v["resolucoes"],
                   "duracao_min": v["duracao_min"], "duracao_max": v["duracao_max"],
-                  "sem_audio": bool(v.get("sem_audio")),
+                  "sem_audio": bool(v.get("sem_audio")), "som_fixo": bool(v.get("som_fixo")),
                   "max_referencias": v.get("max_referencias"),
                   "max_videos_referencia": v.get("max_videos_referencia"),
                   "max_audios_referencia": v.get("max_audios_referencia")}
@@ -4655,7 +4678,7 @@ async def gerar(pedido: PedidoGeracao):
                                          "https://www.patreon.com/MDMZ/posts/h3-character-172119619 e coloque em backend/terceiros.")
             if len(pedido.referencias) < 2:
                 raise HTTPException(400, "Envie a foto do personagem.")
-        if not pedido.prompt.strip() and pedido.modelo_genjutsu not in ("wan_animate2", "wan22_replace", "h3_swap", "viggle"):
+        if not pedido.prompt.strip() and pedido.modelo_genjutsu not in ("wan_animate2", "wan22_replace", "h3_swap", "viggle", "recast_pro"):
             raise HTTPException(400, "Descreva o que muda no vídeo.")
         pedido.lote = pedido.variacoes = 1
 
@@ -4674,6 +4697,8 @@ async def gerar(pedido: PedidoGeracao):
             raise HTTPException(400, "Fish Audio narrates with a random voice or clones one from a recording.")
         if pedido.modo_voz == "limpar" and not pedido.referencia_voz:
             raise HTTPException(400, "Envie a gravação a limpar.")
+        if pedido.modelo_voz == "seedtts3" and (pedido.modo_voz != "narrar" or len(pedido.prompt) > 5000):
+            raise HTTPException(400, "Seed TTS 3.0 narrates with its ready voices, up to 5,000 characters.")
         if pedido.modelo_voz == "seedaudio" and len(pedido.prompt) > 5000:
             raise HTTPException(400, "Seed Audio takes up to 5,000 characters.")
         if pedido.modo_voz == "clonar" and pedido.modelo_voz in ("breeze", "fish", "heygen", "seedaudio") and not pedido.referencia_voz:
@@ -4840,6 +4865,12 @@ async def vozes_minhas_remover(voz_id: str):
     if not minhas_vozes.remover(voz_id):
         raise HTTPException(404, "Voice not found.")
     return {"ok": True}
+
+
+@app.get("/api/voz/seedtts3")
+async def vozes_seedtts3():
+    """As vozes do Seed TTS 3.0 por idioma do app."""
+    return {k: {"padrao": v["padrao"], "vozes": v["vozes"]} for k, v in voz.VOZES_SEEDTTS3.items()}
 
 
 @app.get("/api/voz/gemini")
@@ -5028,6 +5059,31 @@ async def cinema_diretor(pedido: PedidoDiretor):
     if not texto:
         raise HTTPException(502, "o modelo de texto voltou vazio")
     return {"prompt": texto}
+
+
+class PlanoCorte(BaseModel):
+    enquadramento: str = Field("", max_length=300)
+    acao: str = Field("", max_length=2000)
+
+
+class PedidoDiretorCortes(Pedido):
+    cena: str = Field(..., min_length=1, max_length=2000)
+    planos: list[PlanoCorte] = Field(..., min_length=2, max_length=4)
+    visual: str = Field("", max_length=2000)
+    seed: int = 0
+
+
+@app.post("/api/cinema/diretor-cortes")
+async def cinema_diretor_cortes(pedido: PedidoDiretorCortes):
+    """As tomadas de "One video with cuts", uma por item (ver prompting.DIRETOR_CORTES)."""
+    try:
+        tomadas = await prompting.diretor_cortes(
+            pedido.cena, [(p.enquadramento, p.acao) for p in pedido.planos], pedido.visual, pedido.seed)
+    except Exception as e:
+        raise HTTPException(502, f"o modelo de texto não respondeu: {e}")
+    if not tomadas:
+        raise HTTPException(502, "o modelo de texto não escreveu todas as tomadas")
+    return {"tomadas": tomadas}
 
 
 class PedidoEscreverMaquete(Pedido):

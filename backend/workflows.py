@@ -1665,7 +1665,7 @@ def gerar_video_generico(cfg, modo, prompt, seed, proporcao, resolucao, duracao,
             ent[f"{base}.{molde.format(i + 1)}"] = [f"{papel}{i}", 0]
     g["gera"] = {"class_type": f["no"], "inputs": ent}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -1693,7 +1693,7 @@ def gerar_luma32(modo, prompt, seed, resolucao, duracao, imagem, imagem_final=No
                  "inputs": {"prompt": prompt, "resolution": res, "duration": "10s" if duracao >= 8 else "5s",
                             "seed": seed % 2147483646, "keyframes": [anterior, 0]}}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -1724,7 +1724,7 @@ def ampliar_video_api(entrada, metodo, resolucao="1080p", prefixo="video_ampliad
     else:
         raise ValueError("método de ampliação por API desconhecido")
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -1748,14 +1748,14 @@ def som_video_api(entrada, metodo, prompt="", seed=42, prefixo="video_som_api"):
             "video": ["carga", 0], "prompt": prompt, "reference_mode": "text only", "pitch_rate": 0,
             "seed": seed % 2147483647}}
         g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}
         return g
     else:
         raise ValueError("método de som por API desconhecido")
     g["junta"] = {"class_type": "CreateVideo", "inputs": {"images": ["partes", 0], "fps": ["partes", 2],
                                                            "audio": ["gera", 0]}}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["junta", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -1782,7 +1782,7 @@ def dublar_video_api(entrada, metodo, idioma="English", seed=42, prefixo="video_
     else:
         raise ValueError("método de dublagem desconhecido")
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -1796,7 +1796,7 @@ def chroma_video_api(entrada, metodo="chroma_bria", cor="green", seed=42, prefix
                 "video": ["carga", 0], "green_shade": CORES_CHROMA.get(cor, "chroma_green"),
                 "seed": seed % 2147483647}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 def trocar_fundo_video_api(entrada, imagem_fundo, seed=42, prefixo="video_fundo"):
@@ -1806,7 +1806,7 @@ def trocar_fundo_video_api(entrada, imagem_fundo, seed=42, prefixo="video_fundo"
             "gera": {"class_type": "BriaVideoReplaceBackground", "inputs": {
                 "video": ["carga", 0], "background_image": ["fundo", 0], "seed": seed % 2147483647}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 def estender_video_api(entrada, metodo, prompt, duracao=5, seed=42, prefixo="video_estendido"):
@@ -1826,7 +1826,7 @@ def estender_video_api(entrada, metodo, prompt, duracao=5, seed=42, prefixo="vid
             "video": ["carga", 0], "model": "PixVerse V6", "model.prompt": prompt, "model.quality": "720p",
             "model.duration_seconds": dur, "model.generate_audio": True, "model.seed": seed % 2147483647}}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -1836,7 +1836,7 @@ def limpar_audio_video_api(entrada, prefixo="video_audio_limpo"):
             "gera": {"class_type": "VeedCleanVideoAudioNode", "inputs": {
                 "video": ["carga", 0], "strength": 0.874, "loudness": "normalize", "loudness.target_lufs": -19.0}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 # LTX API Reframe: o formato pedido em 1080p, video centralizado.
@@ -1852,13 +1852,13 @@ def reframe_video_api(entrada, aspecto="16:9", prompt="", seed=42, prefixo="vide
                     "video": ["carga", 0], "resolution": _LTX_REFRAME.get(aspecto, _LTX_REFRAME["16:9"]),
                     "placement": "center", "seed": seed % 4294967295}},
                 "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                                "format": "auto", "codec": "auto"}}}
+                                                                "format": "auto", "format.codec": "auto", "codec": "auto"}}}
     return {"carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}},
             "gera": {"class_type": "LumaRay32VideoReframeNode", "inputs": {
                 "video": ["carga", 0], "prompt": prompt, "aspect_ratio": aspecto, "resolution": "720p",
                 "seed": seed}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 def hdr_video_api(entrada, seed=42, prefixo="video_hdr_api"):
@@ -1866,7 +1866,7 @@ def hdr_video_api(entrada, seed=42, prefixo="video_hdr_api"):
     return {"carga": {"class_type": "LoadVideo", "inputs": {"file": entrada}},
             "gera": {"class_type": "LtxApiVideoSdrToHdr", "inputs": {"video": ["carga", 0], "seed": seed % 4294967295}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 def apagar_objeto_video_api(entrada, entrada_mascara, preservar_audio=True, prefixo="video_apagado"):
@@ -1876,7 +1876,7 @@ def apagar_objeto_video_api(entrada, entrada_mascara, preservar_audio=True, pref
             "gera": {"class_type": "BriaVideoEraser", "inputs": {
                 "video": ["carga", 0], "mask_video": ["mascara", 0], "preserve_audio": bool(preservar_audio)}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 def reluz_magnific(imagem, descricao, estilo="standard", forca=100,
@@ -2348,7 +2348,7 @@ def gerar_video_ltx_dfr(prompt, seed, largura=1280, altura=704, duracao=5, image
         video["audio"] = ["som", 0]
     g["monta"] = {"class_type": "CreateVideo", "inputs": video}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -2554,7 +2554,7 @@ def gerar_video_ltx(prompt, seed, largura=1280, altura=720, duracao=5,
     g["monta"] = {"class_type": "CreateVideo", "inputs": entradas_video}
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -2753,7 +2753,7 @@ def gerar_video_ltx_msr(prompt, seed, referencias, fundo=None, largura=1280,
     g["monta"] = {"class_type": "CreateVideo", "inputs": entradas_video}
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -2934,7 +2934,7 @@ def gerar_video_ltx_flf(prompt, seed, imagem_inicial, imagem_final,
     g["monta"] = {"class_type": "CreateVideo", "inputs": entradas_video}
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -3244,7 +3244,7 @@ def gerar_video_minimax_nuvem(prompt, seed, modo="texto", proporcao="16:9",
     g["nuvem"] = {"class_type": classe, "inputs": entradas}
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["nuvem", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -3307,7 +3307,7 @@ def gerar_video_minimax_ref_nuvem(prompt, seed, referencias,
     # Este no devolve VIDEO pronto, nao quadros: nao ha CreateVideo aqui.
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -3382,7 +3382,7 @@ def gerar_video_wan3(prompt, seed, modo="imagem", variante="wan3.0-video",
     g["nuvem"] = {"class_type": classe, "inputs": entradas}
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["nuvem", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -3966,6 +3966,42 @@ def video_rtx(entrada, metodo, largura=0, altura=0, prefixo="editor/video_rtx"):
 # de personagem e 11-27% nos VFX. 4096 e o que o template oficial do LTX 2.3
 # (Lip Sync, grafos/ltx23_ia2v.json) ja usa, testado com 30 s em 1280x704.
 TEMPORAL_LTX = (4096, 4)
+
+# Com o video inteiro no tempo, o ladrilho de 512 pede memoria demais nos videos longos e a placa
+# passa a usar a memoria do PC. Medido em 25/12/2026 (16 GB, 1280x704, so a decodificacao):
+#   10 s: 512 de 3 a 10 min; 448 50 s; 384 53 s; 320 55 s.   15 s: 384 73 s; 320 84 s.
+#   5 s e 7 s com 512: 27 s e 36 s (cabem).
+# A conta e a do ComfyUI para este VAE (sd.py, memory_used_decode); o pico real na placa ficou
+# sempre ~3,3 GB acima dela (o VAE e o Windows), e a folga de 6 GB cobre isso e outros programas.
+LADRILHOS_LTX = (512, 448, 384, 320, 256)
+FOLGA_DECODE_LTX_GB = 6.0
+
+
+def memoria_decode_ltx(quadros: int, ladrilho: int) -> float:
+    """GB que o VAE do LTX 2.5 pede para decodificar um ladrilho com o video inteiro no tempo."""
+    latentes = (quadros - 1) // 8 + 1
+    return 1700 * latentes * (ladrilho // 32) ** 2 * 512 * 2 / 1024 ** 3
+
+
+def ajustar_decode_ltx(grafo: dict, vram_gb: float | None) -> dict:
+    """Poe no VAEDecodeTiled do LTX 2.5 o maior ladrilho que cabe na placa. So mexe na
+    decodificacao com o video inteiro no tempo; as outras ja usam pedacos curtos."""
+    quadros = [no["inputs"].get("length") for no in grafo.values()
+               if no.get("class_type") == "EmptyLTXVLatentVideo"]
+    quadros = max((q for q in quadros if isinstance(q, int)), default=0)
+    if not vram_gb or not quadros:
+        return grafo
+    for no in grafo.values():
+        ent = no.get("inputs", {})
+        if no.get("class_type") != "VAEDecodeTiled" or ent.get("temporal_size", 0) < quadros:
+            continue
+        vae = grafo.get(ent["vae"][0], {}).get("inputs", {}).get("vae_name", "")
+        if "ltx-2.5-video-vae" not in vae:
+            continue
+        cabe = [t for t in LADRILHOS_LTX if t <= ent["tile_size"]
+                and memoria_decode_ltx(quadros, t) <= vram_gb - FOLGA_DECODE_LTX_GB]
+        ent["tile_size"] = cabe[0] if cabe else min(ent["tile_size"], LADRILHOS_LTX[-1])
+    return grafo
 
 
 def transformar_video(entrada, lora, texto, quadros, largura, altura, seed=42,
@@ -4654,7 +4690,7 @@ def gerar_video_minimax(prompt, seed, largura, altura, duracao, imagem=None,
         entradas_video["audio"] = ["som", 0]
     g["monta"] = {"class_type": "CreateVideo", "inputs": entradas_video}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -4757,7 +4793,7 @@ def gerar_video_minimax_ref(prompt, seed, largura, altura, duracao, referencias,
         video["audio"] = ["som", 0]
     g["monta"] = {"class_type": "CreateVideo", "inputs": video}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -4812,7 +4848,7 @@ def gerar_video_api(provedor, prompt, seed, modo, proporcao, resolucao, duracao,
                    **{f"model.reference_images.image_{i + 1}": [f"ref{i}", 0] for i in range(len(refs))}}
         g["gera"] = {"class_type": no, "inputs": ent}
         g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}
         return g
 
     if provedor == "kling":
@@ -4880,7 +4916,7 @@ def gerar_video_api(provedor, prompt, seed, modo, proporcao, resolucao, duracao,
 
     g["gera"] = {"class_type": no, "inputs": ent}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     if rascunho:
         g["rascunho"] = {"class_type": "PreviewAny", "inputs": {"source": ["gera", 1]}}
     return g
@@ -4891,7 +4927,7 @@ def seedance_final(rascunho_id, prefixo="video"):
     return {"gera": {"class_type": "ByteDance2DraftToFinalVideoNode",
                      "inputs": {"draft_task_id": rascunho_id, "watermark": False}},
             "salva": {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                            "format": "auto", "codec": "auto"}}}
+                                                            "format": "auto", "format.codec": "auto", "codec": "auto"}}}
 
 
 # Base do LTX 2.3 (checkpoint destilado, com o VAE dentro) para os IC-LoRAs na
@@ -5027,7 +5063,7 @@ def gerar_video_fasth3(prompt, seed, largura=1344, altura=768, duracao=5,
     g["monta"] = {"class_type": "CreateVideo", "inputs": entradas_video}
     g["salva"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                             "format": "auto", "codec": "auto"}}
+                             "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -5091,7 +5127,7 @@ def gerar_video_fasth3_ref(prompt, seed, largura, altura, duracao, referencias,
         video["audio"] = ["som", 0]
     g["monta"] = {"class_type": "CreateVideo", "inputs": video}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["monta", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -5115,7 +5151,7 @@ def mapa_profundidade(entrada, quadros, colormap="gray", exr_pasta=None, max_res
         "mapa": {"class_type": "VideoDepthAnythingOutput", "inputs": {"depths": ["dproc", 0], "colormap": colormap}},
         "video": {"class_type": "CreateVideo", "inputs": {"images": ["mapa", 0], "fps": ["partes", 2]}},
         "salva": {"class_type": "SaveVideo", "inputs": {
-            "video": ["video", 0], "filename_prefix": prefixo, "format": "auto", "codec": "auto"}},
+            "video": ["video", 0], "filename_prefix": prefixo, "format": "auto", "format.codec": "auto", "codec": "auto"}},
     }
     if exr_pasta:
         g["exr"] = {"class_type": "VideoDepthAnythingSaveEXR", "inputs": {"depths": ["dproc", 0], "folder_name": exr_pasta}}
@@ -5403,7 +5439,7 @@ def relayvsr_video(entrada, fator=2, seed=42, segundos=5.0, prefixo="editor/vide
         "junta": {"class_type": "CreateVideo", "inputs": {"images": ["decodifica", 0], "audio": ["partes", 1],
                                                          "fps": ["partes", 2]}},
         "salva": {"class_type": "SaveVideo", "inputs": {"video": ["junta", 0], "filename_prefix": prefixo,
-                                                       "format": "auto", "codec": "auto"}},
+                                                       "format": "auto", "format.codec": "auto", "codec": "auto"}},
     }
 
 
@@ -5503,5 +5539,5 @@ def editar_video_ltx_api(entrada, metodo, imagem=None, quadro=0, prompt="", seed
     else:
         raise ValueError("método de edição LTX desconhecido")
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["gera", 0], "filename_prefix": prefixo,
-                                                        "format": "auto", "codec": "auto"}}
+                                                        "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g

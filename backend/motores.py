@@ -218,6 +218,9 @@ def limpar() -> dict:
     if _pausa.is_set():
         return {"acao": "nada", "motores": [], "motivo": "instalando nos"}
     with _mudanca:
+        # De novo com a trava na mao: a pausa pode ter comecado enquanto esperava por ela.
+        if _pausa.is_set():
+            return {"acao": "nada", "motores": [], "motivo": "motor fechado de proposito"}
         return _limpar()
 
 
@@ -314,9 +317,10 @@ Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" |
 """
 
 
-def desligar() -> None:
+def desligar() -> bool:
     """Fecha o ComfyUI principal (e a janela dele). Quem chama confere antes que
-    pode_religar() e que nada esta gerando."""
+    pode_religar() e que nada esta gerando. Devolve se ele fechou mesmo: o Windows
+    pode negar em silencio (app com menos permissao que o motor, 25/12/2026)."""
     with _mudanca:
         _powershell(_JANELA.replace("PORTA", str(PORTA)))
         _encerrar(inspecionar().get("motores") or [])
@@ -324,6 +328,7 @@ def desligar() -> None:
     while _responde() and time.monotonic() < limite:
         time.sleep(1)
     time.sleep(2)  # o Windows solta os arquivos um instante depois do fim do processo
+    return not (_responde() or inspecionar().get("motores"))
 
 
 def desligar_segundo(porta: int | None) -> None:

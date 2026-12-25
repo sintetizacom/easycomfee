@@ -136,6 +136,20 @@ export function montarPrompt(cena: string, d: Direcao, enquadramento: string) {
     .filter(Boolean).join('. ') + '.'
 }
 
+/** "One video with cuts": as tomadas viram um paragrafo so, com cada corte dito em palavras (o formato
+ *  da Lightricks para o LTX 2.5, testado em 25/12/2026). O movimento de camera fecha cada tomada. */
+export function montarCortes(tomadas: { texto: string; movimento: string }[]) {
+  return tomadas.map((t, i) => {
+    let s = t.texto.trim().replace(/[.\s]+$/, '')
+    if (!/^(an?|the|in)\s/i.test(s)) s = `${/^[aeiou]/i.test(s) ? 'An' : 'A'} ${s[0].toLowerCase()}${s.slice(1)}`
+    // "a medium shot frames the man" depois do corte pede o "that". "a new angle": com ele
+    // o LTX fez os 2 cortes pedidos em 4 de 4 testes; sem ele, em 3 de 4 (25/12/2026).
+    if (i > 0) s = `A hard cut transitions to a new angle, ${s[0].toLowerCase()}${s.slice(1)}`
+      .replace(/^(A hard cut transitions to a new angle, an? [\w -]*?(?:shot|close-up)) (shows|frames|captures|centers|focuses|reveals|finds)\b/, '$1 that $2')
+    return `${s}. ${texto(MOVIMENTOS, t.movimento)}`
+  }).join(' ')
+}
+
 export function texto(lista: Opcao[], id: string) {
   return lista.find((o) => o.id === id)?.texto ?? ''
 }

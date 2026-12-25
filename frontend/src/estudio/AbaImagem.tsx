@@ -166,6 +166,11 @@ export default function AbaImagem({ modelos, apiModelos, apiOcultos = [], naNuve
   const [versao, setVersao] = useLembrado('image.flux3.versao', '')
   const versaoOk = flux3Local ? versaoValida(versoes.flux3, versao) : ''
   const [tamanho, setTamanho] = useState('padrao')
+  // Modo rapido (EasyCache): desligado por padrao; some onde o servidor nao o aplica
+  // (com imagens, em 4K e na versao "Faster" do FLUX 3). Mesmas regras de variantes.limiar_rapido.
+  const [rapido, setRapido] = useLembrado('image.modo_rapido', '')
+  const podeRapido = !apiAtual && !naNuvem && !!atual?.modo_rapido && !comRefs
+    && !(flux3Local && (tamanho === '4k' || versaoOk === 'rapida'))
   const [forcaImagem, setForcaImagem] = useState(0.6)
   const tamanhoOk = tamanho === '4k' && comRefs ? 'padrao' : tamanho
   // LoRA do usuario: so modelos locais, sem imagens de referencia (o modo de referencia
@@ -175,6 +180,7 @@ export default function AbaImagem({ modelos, apiModelos, apiOcultos = [], naNuve
     modelo: comRefs && usoRefs ? usoRefs.modo : modelo, prompt: prompt || 'x', proporcao,
     ...(flux3Local ? (tamanhoOk === 'alta' ? { escala: 1.4 } : tamanhoOk === '4k' ? { nativo_4k: true } : {}) : {}),
     ...(versaoOk ? { variante: versaoOk } : {}),
+    ...(podeRapido && rapido === 'sim' ? { modo_rapido: true } : {}),
     ...camposLora,
     lote: comRefs && !apiAtual ? 1 : lote, referencias: refsOk.map((r) => r.nome),
     ...(comRefs && IMG2IMG.has(modelo) ? { forca_imagem: forcaImagem } : {}),
@@ -351,6 +357,11 @@ export default function AbaImagem({ modelos, apiModelos, apiOcultos = [], naNuve
             <Chips rotulo="Resolution" valor={tamanhoOk} aoMudar={setTamanho} opcoes={[
               { id: 'padrao', rotulo: '1 MP · fast' }, { id: 'alta', rotulo: '2 MP' },
               { id: '4k', rotulo: '4K · slow', ...(comRefs ? { desligado: true, dica: '4K works without reference images' } : { dica: 'About 8 MP; 7 to 17 min per image on a 16 GB card' }) }]} />
+          )}
+          {podeRapido && (
+            <Chips rotulo="Fast mode" valor={rapido === 'sim' ? 'sim' : ''} aoMudar={setRapido} opcoes={[
+              { id: '', rotulo: 'Off' },
+              { id: 'sim', rotulo: 'On', dica: 'About 25 to 35% less time. Small details may change; same seed, almost the same image' }]} />
           )}
           {apiAtual && niveis.length > 1 && (
             <Chips rotulo="Resolution" opcoes={niveis.map((n) => ({ id: n, rotulo: n }))} valor={nivelOk} aoMudar={setNivel} />

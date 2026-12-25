@@ -6,10 +6,11 @@ import { mensagem } from './comum'
 /** Power: fecha o ComfyUI que o app liga e o proprio EasyComfee (como o parar.bat). */
 export default function BotaoDesligar() {
   const [desligado, setDesligado] = useState(false)
+  const [motorAberto, setMotorAberto] = useState(false)
   const desligar = async () => {
     if (!window.confirm('Turn off EasyComfee? ComfyUI closes too (if EasyComfee started it). To use it again, open EasyComfee from its shortcut.')) return
     try {
-      await api.desligar()
+      setMotorAberto(!!(await api.desligar()).motor_aberto)
       setDesligado(true)
     } catch (e) {
       window.alert(mensagem(e))
@@ -18,7 +19,7 @@ export default function BotaoDesligar() {
   // No body: dentro do topo o aviso ficava atras da barra lateral.
   if (desligado) return createPortal(
     <div className="hf-desligado" role="status">
-      <div><h1><span className="hf-desligado-easy">Easy</span><span className="hf-desligado-comfee">Comfee</span> <span className="hf-desligado-is">is</span> <span className="hf-desligado-off">off</span></h1><p>You can close this tab.</p></div>
+      <div><h1><span className="hf-desligado-easy">Easy</span><span className="hf-desligado-comfee">Comfee</span> <span className="hf-desligado-is">is</span> <span className="hf-desligado-off">off</span></h1><p>{motorAberto ? 'ComfyUI is still open: Windows did not let EasyComfee close it. Close it yourself to free the memory.' : 'You can close this tab.'}</p></div>
     </div>, document.body)
   return (
     <button type="button" className="hf-botao-desligar" onClick={desligar} title="Turn off EasyComfee" aria-label="Turn off EasyComfee">

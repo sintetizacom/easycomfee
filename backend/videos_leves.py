@@ -74,7 +74,7 @@ def _fim(g, imagens, vae, fps, prefixo, tiled=False):
         g["decodifica"] = {"class_type": "VAEDecode", "inputs": {"samples": imagens, "vae": vae}}
     g["monta"] = {"class_type": "CreateVideo", "inputs": {"images": ["decodifica", 0], "fps": fps}}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {
-        "video": ["monta", 0], "filename_prefix": prefixo, "format": "auto", "codec": "auto"}}
+        "video": ["monta", 0], "filename_prefix": prefixo, "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 

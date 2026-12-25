@@ -45,6 +45,10 @@ MODELOS = {
     # Viggle Video Remix V4 (lido da nuvem em 06/12/2026, nao gerado): a pessoa do video vira o
     # personagem da foto, com o mesmo movimento. O no nao diz o limite: teto prudente de 60 s.
     "viggle": {"rotulo": "Viggle Video Remix", "aberto": False, "max_refs": 1, "max_segundos": 60},
+    # Recast Pro (fal; lido da nuvem em 18/12/2026, nao gerado): troca uma ou duas pessoas (ou animais) pelas das
+    # fotos; movimento, camera, cortes e som ficam. O no aceita
+    # videos de 5 a 45 s; sem texto, todas as fotos tem de ser da mesma pessoa.
+    "recast_pro": {"rotulo": "Recast Pro", "aberto": False, "max_refs": 4, "max_segundos": 45},
     # Workflow do MDMZ (ver grafo_h3_swap). So na Comfy Cloud; tempo de GPU a medir.
     "h3_swap": {"rotulo": "MiniMax H3 Character Swap", "aberto": True, "max_refs": 1, "max_segundos": 8,
                 "pacote": "h3_swap", "segundos_gpu": 240},
@@ -99,12 +103,12 @@ def video_minimo(caminho: str, largura: int, altura: int, minimo: int = KLING_MI
 # Resolucao que a pessoa escolhe na tela (Genjutsu); "" = o padrao de cada modelo.
 # Os de API aceitam estas (object_info da Comfy Cloud, 02/11/2026); o Aleph2 nao tem opcao.
 RESOLUCOES = {"wan_animate2": ["480p", "720p"], "wan22_replace": ["480p", "720p"],
-              "h3_swap": ["480p", "720p"], "higgsfield": ["480p", "720p", "1080p"],
+              "h3_swap": ["480p", "720p"], "higgsfield": ["480p", "720p", "1080p"], "recast_pro": ["480p", "720p", "1080p"],
               "kling_omni": ["720p", "1080p"],
               "luma_edit": ["360p", "540p", "720p", "1080p"],
               "beeble_edit": ["720p", "1080p"], "kling4_edit": ["720p", "1080p"], "wan27_edit": ["720p", "1080p"]}
 PADRAO_RESOLUCAO = {"wan_animate2": "480p", "wan22_replace": "480p", "h3_swap": "480p",
-                    "higgsfield": "720p", "kling_omni": "720p", "luma_edit": "720p",
+                    "higgsfield": "720p", "recast_pro": "720p", "kling_omni": "720p", "luma_edit": "720p",
                     "kling4_edit": "720p", "wan27_edit": "720p", "beeble_edit": "1080p"}
 
 
@@ -167,7 +171,7 @@ def grafo_wan_animate2(video, foto, texto, quadros, largura, altura, seed, prefi
         "corta": no("TrimVideoLatent", samples=["amostra", 0], trim_amount=["anima", 3]),
         "decodifica": no("VAEDecode", samples=["corta", 0], vae=["vae", 0]),
         "video": no("CreateVideo", images=["decodifica", 0], audio=["partes", 1], fps=["partes", 2]),
-        "salva": no("SaveVideo", video=["video", 0], filename_prefix=prefixo, format="auto", codec="auto"),
+        "salva": no("SaveVideo", video=["video", 0], filename_prefix=prefixo, format="auto", codec="auto", **{"format.codec": "auto"}),
     }
     return g
 
@@ -226,9 +230,15 @@ def grafo_api(modelo, video, refs, prompt, seed, duracao, proporcao, prefixo, re
             raise ValueError("envie a foto do personagem")
         g["gera"] = no("ViggleVideoRemixNode", image=["ref0", 0], video=["carga", 0], model="V4",
                        background="original", seed=seed % 2147483647)
+    elif modelo == "recast_pro":
+        if not refs:
+            raise ValueError("envie ao menos uma foto de quem vai entrar no vídeo")
+        ent = {f"reference_images.image_{i + 1}": [f"ref{i}", 0] for i in range(len(refs))}
+        g["gera"] = no("RecastProNode", video=["carga", 0], prompt=prompt, keep_original_outfit=False,
+                       resolution=resolucao(modelo, resolucao_pedida), seed=seed % 2147483647, **ent)
     else:
         raise ValueError("modelo de Genjutsu desconhecido")
-    g["salva"] = no("SaveVideo", video=["gera", 0], filename_prefix=prefixo, format="auto", codec="auto")
+    g["salva"] = no("SaveVideo", video=["gera", 0], filename_prefix=prefixo, format="auto", codec="auto", **{"format.codec": "auto"})
     return g
 
 
@@ -373,7 +383,7 @@ def _grafo_h3(video, foto, quadros, largura, altura, seed, prefixo, alvo, pedido
     g["junta"] = {"class_type": "CreateVideo", "inputs": {"images": ["decodifica", 0], "fps": H3_FPS,
                                                          **({"audio": ["partes", 1]} if com_som else {})}}
     g["salva"] = {"class_type": "SaveVideo", "inputs": {"video": ["junta", 0], "filename_prefix": prefixo,
-                                                       "format": "auto", "codec": "auto"}}
+                                                       "format": "auto", "format.codec": "auto", "codec": "auto"}}
     return g
 
 
@@ -426,5 +436,5 @@ def grafo_wan22_replace(video, foto, texto, quadros, largura, altura, seed, pref
         "decodifica": no("VAEDecode", samples=["corta", 0], vae=["vae", 0]),
         "quadros": no("ImageFromBatch", image=["decodifica", 0], batch_index=["anima", 4], length=4096),
         "video": no("CreateVideo", images=["quadros", 0], audio=["partes", 1], fps=WAN_FPS),
-        "salva": no("SaveVideo", video=["video", 0], filename_prefix=prefixo, format="auto", codec="auto"),
+        "salva": no("SaveVideo", video=["video", 0], filename_prefix=prefixo, format="auto", codec="auto", **{"format.codec": "auto"}),
     }

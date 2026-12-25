@@ -313,7 +313,8 @@
       ],
       "filename_prefix": "genjutsu",
       "format": "auto",
-      "codec": "auto"
+      "codec": "auto",
+      "format.codec": "auto"
     }
   }
 }

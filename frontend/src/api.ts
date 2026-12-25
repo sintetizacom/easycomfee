@@ -15,6 +15,8 @@ export type Modelo = {
   /** So no modo Comfy Cloud: se este modelo roda la. */
   nuvem?: boolean
   referencia_personagem?: boolean
+  /** Aceita o modo rapido (EasyCache): so os modelos medidos, na placa. */
+  modo_rapido?: boolean
 }
 
 /** Modelo que roda no servidor do provedor, cobrado por imagem. */
@@ -310,6 +312,8 @@ export type PedidoGeracao = {
   negativo?: string
   proporcao: string
   escala?: number
+  /** Modo rapido (EasyCache), so na placa e nos modelos com `modo_rapido`. */
+  modo_rapido?: boolean
   /** So modelos que declaram `nativo_4k` (Flux 3): gera direto em ~8,3 MP. */
   nativo_4k?: boolean
   /** So o transformar_video: qual efeito do Creative Lab. */
@@ -528,7 +532,7 @@ export const api = {
     ),
 
   cancelar: () => pedir<{ ok: boolean }>('/api/cancelar', { method: 'POST' }),
-  desligar: () => pedir<{ ok: boolean; motores_fechados: boolean }>('/api/desligar', { method: 'POST' }),
+  desligar: () => pedir<{ ok: boolean; motores_fechados: boolean; motor_aberto?: boolean }>('/api/desligar', { method: 'POST' }),
 
   /** Roda so o encode->decode pelo VAE do LTX, para ver o que o latente perde
       NESTE video. Nao entra na fila nem na galeria: e conferencia, nao
@@ -562,6 +566,13 @@ export const api = {
     pedir<{ prompt: string }>('/api/cinema/diretor', {
       method: 'POST',
       body: JSON.stringify({ cena, enquadramento, visual, seed }),
+    }),
+
+  /** "One video with cuts": uma descricao por tomada, na ordem. */
+  cinemaDiretorCortes: (cena: string, planos: { enquadramento: string; acao: string }[], visual: string, seed = 0) =>
+    pedir<{ tomadas: string[] }>('/api/cinema/diretor-cortes', {
+      method: 'POST',
+      body: JSON.stringify({ cena, planos, visual, seed }),
     }),
 
   /** Ajuste fino de rosto, fora da fila: são ~1s, dá para ver arrastando. */

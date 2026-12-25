@@ -107,10 +107,17 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
   const seedAudio = naNuvem && modeloNuvem === 'seedaudio'
   const [vozSeed, setVozSeed] = useState('Vivi')
   // Gemini TTS: vozes prontas por idioma, vindas do servidor (/api/voz/gemini).
-  const gemini = naNuvem && modeloNuvem === 'gemini'
+  // O Seed TTS 3.0 funciona igual (so narra, vozes por idioma): a tela trata os dois juntos.
+  const gemini = naNuvem && (modeloNuvem === 'gemini' || modeloNuvem === 'seedtts3')
   const [vozesGemini, setVozesGemini] = useState<Record<string, { padrao: string; vozes: string[] }>>({})
   const [vozGemini, setVozGemini] = useState('')
-  useEffect(() => { if (gemini && !Object.keys(vozesGemini).length) fetch('/api/voz/gemini').then((r) => r.json()).then(setVozesGemini).catch(() => {}) }, [gemini, vozesGemini])
+  useEffect(() => {
+    if (!gemini) return
+    let vale = true  // trocar de modelo rapido nao deixa a lista do anterior por cima
+    setVozesGemini({}); setVozGemini('')
+    fetch(`/api/voz/${modeloNuvem}`).then((r) => r.json()).then((l) => { if (vale) setVozesGemini(l) }).catch(() => {})
+    return () => { vale = false }
+  }, [gemini, modeloNuvem])
   const limpar = modo === 'limpar'
   // Cada modelo de API so tem alguns modos: ao escolher, a tela vai para um que ele tenha.
   useEffect(() => {
@@ -122,7 +129,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
   // Limite de texto de cada modelo (o servidor recusa acima disso).
   const maxTexto = breeze ? 1000 : eleven || heygen || seedAudio || gemini ? 5000 : MAX_TEXTO
   const [vozEleven, setVozEleven] = useState('Roger')
-  const escolher = useEscolha((id) => { if (id === 'qwen3tts' || id === 'elevenlabs' || id === 'breeze' || id === 'fish' || id === 'heygen' || id === 'seedaudio' || id === 'gemini') setModeloNuvem(id) })
+  const escolher = useEscolha((id) => { if (id === 'qwen3tts' || id === 'elevenlabs' || id === 'breeze' || id === 'fish' || id === 'heygen' || id === 'seedaudio' || id === 'gemini' || id === 'seedtts3') setModeloNuvem(id) })
 
   // Narrate local com voz pronta = Voice Design com as tags e a seed dela.
   const pronta = modo === 'narrar' && !naNuvem ? VOZES_LOCAIS.find((v) => v.id === vozLocal && v.tags) : undefined
@@ -138,7 +145,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
     modelo: 'voz', modelo_voz: 'heygen', modo_voz: 'clonar', prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
     referencia_voz: ref?.nome ?? '',
   } : gemini ? {
-    modelo: 'voz', modelo_voz: 'gemini', modo_voz: 'narrar', prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
+    modelo: 'voz', modelo_voz: modeloNuvem, modo_voz: 'narrar', prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
     voz_gemini: vozesGemini[idioma]?.vozes.includes(vozGemini) ? vozGemini : '', instrucao_voz: comoDizer.trim(),
   } : seedAudio ? {
     modelo: 'voz', modelo_voz: 'seedaudio', modo_voz: modo, prompt: texto.trim() || 'x', proporcao: '1:1', idioma_voz: idioma,
@@ -179,7 +186,7 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
     : breeze && modo === 'narrar' ? 'Breeze needs a voice: switch to Design a voice or Clone a voice.'
     : fish && modo === 'criar' ? 'Fish Audio narrates with a random voice or clones a recording: switch to Narrate or Clone a voice.'
     : heygen && modo !== 'clonar' ? 'HeyGen Voice clones a recording: switch to Clone a voice.'
-    : gemini && modo !== 'narrar' ? 'Gemini TTS narrates with its ready voices: switch to Narrate.'
+    : gemini && modo !== 'narrar' ? `${modeloNuvem === 'seedtts3' ? 'Seed TTS 3.0' : 'Gemini TTS'} narrates with its ready voices: switch to Narrate.`
     : eleven && modo !== 'narrar' ? 'ElevenLabs only narrates with its ready voices: switch to Narrate, or pick Qwen3-TTS.'
     : modo === 'criar' && !instrucao.trim() ? 'Describe the voice (or pick an example) to design it.'
     : modo === 'clonar' && !ref ? 'Add a voice sample to clone.'
@@ -335,7 +342,8 @@ export default function AbaVoz({ naNuvem }: { naNuvem: boolean }) {
               { id: 'fish', rotulo: 'Fish Audio S3 Pro (API)', soNuvem: true },
               { id: 'heygen', rotulo: 'HeyGen Voice 1.0 (API)', soNuvem: true },
               { id: 'seedaudio', rotulo: 'ByteDance Seed Audio 1.5 (API)', soNuvem: true },
-              { id: 'gemini', rotulo: 'Google Gemini TTS 3.8 (API)', soNuvem: true }]} />
+              { id: 'gemini', rotulo: 'Google Gemini TTS 3.8 (API)', soNuvem: true },
+              { id: 'seedtts3', rotulo: 'ByteDance Seed TTS 3.0 (API)', soNuvem: true }]} />
           </select></label>
           <label className="hf-campo"><span>Language</span><select className="hf-select" value={idioma} onChange={(e) => setIdioma(e.target.value)} aria-label="Language">
             {IDIOMAS.map((i) => <option key={i}>{i}</option>)}

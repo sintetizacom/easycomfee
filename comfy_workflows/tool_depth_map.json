@@ -79,6 +79,7 @@
       ],
       "filename_prefix": "editor/video_profundidade",
       "format": "auto",
+      "format.codec": "auto",
       "codec": "auto"
     }
   },

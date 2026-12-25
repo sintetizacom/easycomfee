@@ -27,6 +27,8 @@ const MODELOS: Modelo[] = [
     dica: 'Open weights. Comfy Cloud, or your GPU with its package from Config Models (24-32 GB card). SAM 3 finds who to replace; MiniMax H3 puts your character in, with the video’s motion, camera, light and sound. Up to 8 s. Workflow by MDMZ.' },
   { id: 'higgsfield', rotulo: 'Higgsfield Genjutsu', aberto: false, refs: ['Reference 1', 'Reference 2 (optional)', 'Reference 3 (optional)'],
     dica: 'The original Genjutsu. New cast, place and style from up to 8 references. 720p, up to 30 s.' },
+  { id: 'recast_pro', rotulo: 'Recast Pro', aberto: false, refs: ['Person 1', 'Person 2 (optional)'],
+    dica: 'Replaces one or two people or animals with the ones in your photos, outfits included; motion, camera, cuts and sound stay. Say who becomes whom, e.g. “Replace the woman with @Image1”. Comfy Cloud, about US$ 0.17 to 0.69 per second.' },
   { id: 'viggle', rotulo: 'Viggle Video Remix', aberto: false, refs: ['Character'],
     dica: 'The person in the video becomes the character in your photo, with the same motion and the original background. No text needed. Comfy Cloud, about US$ 0.014 per second.' },
   { id: 'kling_omni', rotulo: 'Kling 3.0 Omni', aberto: false, refs: ['Reference 1 (optional)', 'Reference 2 (optional)'],
@@ -50,11 +52,11 @@ const MODELOS: Modelo[] = [
 // Resolucoes oferecidas por modelo (as mesmas de genjutsu.RESOLUCOES no servidor).
 const RESOLUCOES: Record<string, string[]> = {
   wan_animate2: ['480p', '720p'], wan22_replace: ['480p', '720p'], h3_swap: ['480p', '720p'],
-  higgsfield: ['480p', '720p', '1080p'], kling_omni: ['720p', '1080p'],
+  higgsfield: ['480p', '720p', '1080p'], recast_pro: ['480p', '720p', '1080p'], kling_omni: ['720p', '1080p'],
   luma_edit: ['360p', '540p', '720p', '1080p'], kling4_edit: ['720p', '1080p'], wan27_edit: ['720p', '1080p'], beeble_edit: ['720p', '1080p'],
 }
 const FOTOS: Record<string, string> = { recast: 'gj_recast', wan_animate2: 'gj_wan_animate', wan22_replace: 'gj_wan_replace',
-  h3_swap: 'gj_h3_swap', higgsfield: 'gj_higgsfield', kling_omni: 'gj_kling', aleph2: 'gj_runway', luma_edit: 'gj_luma_edit', kling4_edit: 'gj_kling4_edit', beeble_edit: 'gj_beeble', viggle: 'gj_viggle', wan27_edit: 'gj_wan27_edit', grok_edit: 'gj_grok_edit' }
+  h3_swap: 'gj_h3_swap', higgsfield: 'gj_higgsfield', kling_omni: 'gj_kling', aleph2: 'gj_runway', luma_edit: 'gj_luma_edit', kling4_edit: 'gj_kling4_edit', beeble_edit: 'gj_beeble', recast_pro: 'gj_recast', viggle: 'gj_viggle', wan27_edit: 'gj_wan27_edit', grok_edit: 'gj_grok_edit' }
 
 // Etiquetas dos cartoes, sempre na mesma ordem: quanto dura, o que entra, um extra. Mesmas palavras em todos.
 const ETIQUETAS: Record<string, string[]> = {
@@ -64,6 +66,7 @@ const ETIQUETAS: Record<string, string[]> = {
   h3_swap: ['Up to 8 s', 'Photo', 'Keeps sound'],
   higgsfield: ['Up to 30 s', '8 photos'],
   kling_omni: ['3 to 10 s', '2 photos'],
+  recast_pro: ['5 to 45 s', '2 photos', 'Keeps sound'],
   viggle: ['Up to 60 s', 'Photo'],
   aleph2: ['Up to 30 s', 'Text only'],
   luma_edit: ['Up to 10 s', 'Text only'],
@@ -80,6 +83,7 @@ const FAZ: Record<string, string> = {
   h3_swap: 'Swaps in your character',
   higgsfield: 'New cast, place and style',
   kling_omni: 'Rework a video with text and photos',
+  recast_pro: 'Swaps one or two people',
   viggle: 'Swaps in your character',
   aleph2: 'Restyle, relight, add or remove',
   luma_edit: 'Change the look, light or contents',
@@ -90,7 +94,7 @@ const FAZ: Record<string, string> = {
 }
 // Os modelos de API, agrupados pelo tipo de trabalho.
 const GRUPOS_API = [
-  { rotulo: 'Swap the cast or place, with photos', ids: ['higgsfield', 'kling_omni', 'viggle'] },
+  { rotulo: 'Swap the cast or place, with photos', ids: ['higgsfield', 'recast_pro', 'kling_omni', 'viggle'] },
   { rotulo: 'Edit the video by describing the change', ids: ['aleph2', 'luma_edit', 'kling4_edit', 'wan27_edit', 'grok_edit', 'beeble_edit'] },
 ]
 
@@ -159,7 +163,7 @@ export default function AbaGenjutsu({ apiLiberado }: { apiLiberado: boolean }) {
   const imagens = refs.slice(0, cfg.refs.length).filter(Boolean) as Referencia[]
   const precisaRef = cfg.refs.length > 0 && !cfg.refs[0].includes('optional')
   const pronto = !!video && (!cfg.aberto || naNuvem || instalado(modelo)) && (!precisaRef || imagens.length > 0)
-    && (modelo === 'wan_animate2' || modelo === 'wan22_replace' || modelo === 'h3_swap' || modelo === 'viggle' || !!texto.trim()) && !etapa
+    && (modelo === 'wan_animate2' || modelo === 'wan22_replace' || modelo === 'h3_swap' || modelo === 'viggle' || (modelo === 'recast_pro' && imagens.length === 1) || !!texto.trim()) && !etapa
 
   const custoQuadro = useCusto(modelo === 'recast' ? { modelo: 'qwen', prompt: 'x', proporcao: '16:9', lote: 1, referencias: ['a.png'] } : null)
   const custoVideo = useCusto(!video ? null : modelo === 'recast'

@@ -5,7 +5,7 @@ import { abrirVisualizador, useReusarPrompt } from './Visualizador'
 import { api, urlImagem, referenciaDaGaleria, type GeradorVideo, type Modelo, type ModeloNuvem, type Referencia, type Tarefa } from '../api'
 import {
   ABERTURAS, CAMERAS, ENQUADRAMENTOS, FILMES, FOCAIS, GENEROS, GRADES, LENTES, LUZES, MOVIMENTOS,
-  montarPrompt, texto, visualDe, type Cor, type Direcao, type Opcao,
+  montarCortes, montarPrompt, texto, visualDe, type Cor, type Direcao, type Opcao,
 } from './cinema'
 import { Contador, BotaoGerar, CartaoTarefa, SlotImagem, arquivos, eVideo, mensagem, useCusto, useTarefas, vezes, useLembrado, MAX_PROMPT , AJUSTES_VAZIOS, Avancado, camposAjustes, type Ajustes, TituloPagina } from './comum'
 import { IconeCamera } from './IconesCamera'
@@ -107,6 +107,12 @@ export function Controle({ icone, rotulo, valor, opcoes, aoMudar }: {
 
 let proximoPlano = 4
 
+// "One video with cuts" (LTX 2.5 na placa, 25/12/2026): a Lightricks indica 2 a 4 tomadas por geracao.
+// Menos de 3 s por tomada nao da tempo de cada uma acontecer; 15 s e o teto do LTX aqui.
+const MAX_CORTES = 4
+const SEG_POR_CORTE = 3
+const MAX_SEG_CORTES = 15
+
 export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradores = [], naNuvem = false }: {
   modelos: Modelo[]; apiModelos?: ModeloNuvem[]; apiGeradores?: GeradorVideo[]; naNuvem?: boolean
 }) {
@@ -185,11 +191,20 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
   const loraImg = useLora(!video && !naNuvem && !apiAtual && castOk.length === 0, modelo, { texto: cena, mudar: setCena })
   const loraVid = useLora(video && !naNuvem && !gApi, `video:${motorVideo}`, { texto: cena, mudar: setCena })
   const seed = local && ajustes.seed ? Number(ajustes.seed) : seedSorteada
+  // Todas as tomadas num video so, com cortes. So no LTX 2.5 na placa (o que foi testado).
+  const [cortes, setCortes] = useLembrado('cinema.cortes', false)
+  const [duracaoCortes, setDuracaoCortes] = useState(10)
+  const [tarefaCortes, setTarefaCortes] = useState<string | null>(null)
+  const podeCortes = video && !gApi && !naNuvem && motorVideo === 'ltx'
+  const unico = podeCortes && cortes
+  const numeroCortesOk = planos.length >= 2 && planos.length <= MAX_CORTES
+  const minCortes = Math.min(MAX_SEG_CORTES, SEG_POR_CORTE * planos.length)
+  const segCortes = Math.max(minCortes, Math.min(MAX_SEG_CORTES, duracaoCortes))
   const duracaoDe = (p: Plano) => Math.max(dMin, Math.min(dMax, p.duracao ?? duracao))
   const pedidoVideo = {
     modelo: 'video', modelo_video: motorVideo, modo_video: refVideo ? 'referencia' : 'texto', proporcao: '1:1',
     proporcao_video: escolherDe(proporcoesVideo, proporcao), resolucao_video: escolherDe(resolucoesVideo, resolucao),
-    duracao_video: Math.max(dMin, Math.min(dMax, duracao)), com_audio: audio,
+    duracao_video: unico ? segCortes : Math.max(dMin, Math.min(dMax, duracao)), com_audio: audio,
     referencias: refVideo ? castOk.map((r) => r.nome) : [],
     ...(gApi ? {} : { ...camposAjustes(ajustes, false), seed }),
     ...loraVid.campos,
@@ -210,7 +225,7 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
   const custo = useCusto(video ? { ...pedidoVideo, prompt: 'x' } : { ...pedidoImagem, prompt: 'x' })
   // Um pedido por plano (gerarTodos): o botao mostra o total. Antes so o usd (GPU)
   // era multiplicado, e um modelo de API (faixa min/max) mostrava o preco de 1.
-  const custoTotal = vezes(custo, planos.length)
+  const custoTotal = vezes(custo, unico ? 1 : planos.length)
 
   const mudar = (campo: keyof Direcao) => (v: string) => setD((a) => ({ ...a, [campo]: v }))
   const mudarPlano = (id: number, c: Partial<Plano>) => setPlanos((a) => a.map((p) => (p.id === id ? { ...p, ...c } : p)))
@@ -269,6 +284,29 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
     } catch (e) { setErro(mensagem(e)) } finally { setTrabalhando('') }
   }
 
+  // "One video with cuts": um pedido so. O Director escreve as tomadas; sem ele (ou se falhar), a
+  // cena se repete em cada uma, para a pessoa e o lugar continuarem os mesmos depois do corte.
+  const gerarCortes = async () => {
+    setErro(null)
+    try {
+      setTrabalhando(diretor ? 'Directing the scene…' : 'Sending the scene…')
+      const novaSemente = !!tarefaCortes && !ajustes.seed
+      const s = novaSemente ? Math.floor(Math.random() * 2 ** 31) : seed
+      const enq = (p: Plano) => texto(ENQUADRAMENTOS, p.enquadramento)
+      let tomadas = planos.map((p) => montarPrompt([cena.trim(), p.acao.trim()].filter(Boolean).join('. '), d, p.enquadramento))
+      if (diretor) {
+        try {
+          tomadas = (await api.cinemaDiretorCortes(cena.trim(),
+            planos.map((p) => ({ enquadramento: enq(p), acao: p.acao.trim() })), visualDe(d), s)).tomadas
+        } catch { /* fica o texto simples */ }
+      }
+      const corpo = montarCortes(planos.map((p, i) => ({ texto: tomadas[i], movimento: p.movimento })))
+      const prompt = castOk.length === 1 && !corpo.includes('@') ? `The same subject from @image1. ${corpo}` : corpo
+      const t = await api.gerar({ ...pedidoVideo, seed: s, prompt } as Parameters<typeof api.gerar>[0])
+      setTarefaCortes(t.id)
+    } catch (e) { setErro(mensagem(e)) } finally { setTrabalhando('') }
+  }
+
   const rot = (l: Opcao[], id: string) => l.find((o) => o.id === id)?.rotulo ?? ''
   const camResumo = [rot(CAMERAS, d.camera), rot(LENTES, d.lente), rot(FOCAIS, d.focal), rot(ABERTURAS, d.abertura)].join(' · ')
   const painel: Record<Exclude<Grupo, 'camera'>, { rotulo: string; lista: Cor[]; campo: keyof Direcao }> = {
@@ -282,7 +320,7 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
   // Layout de 31/10/2026: cena e elenco a esquerda, o plano escolhido grande no centro
   // com a lista de planos em fileira, o equipamento em cartoes a direita e o rodape embaixo.
   const sel = planos.find((p) => p.id === planoSel) ?? planos[0]
-  const tSel = sel ? tarefa(sel.tarefa) : undefined
+  const tSel = unico ? tarefa(tarefaCortes ?? undefined) : sel ? tarefa(sel.tarefa) : undefined
   const arqSel = tSel?.estado === 'pronto' ? arquivos(tSel)[0] : undefined
   const miniPlano = (p: Plano) => {
     const t = tarefa(p.tarefa); const a = t?.estado === 'pronto' ? arquivos(t)[0] : undefined
@@ -315,6 +353,7 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
           <li><b>Image</b> makes a still for each shot. <b>Video</b> makes a clip for each shot, from the text, with its own camera move and length.</li>
           <li>In Video, the cast pictures are <b>references</b> (LTX 2.5 on your GPU takes up to 4): they are not animated as the first frame.</li>
           <li><b>To animate a still you like</b>: shoot it in Image mode, then click <b>▶ Animate</b> on the result. It opens the Video tab in Image → Video with that picture.</li>
+          <li><b>One video with cuts</b> (LTX 2.5 on your GPU): 2 to 4 shots come out as a single clip of up to 15 s, with the cuts, the same people and one continuous sound. The model decides the exact moment of each cut. It is made from the text and the cast; stills are not used.</li>
           <li>The small picture in each shot is just an example of the framing; it is replaced by your result.</li>
         </ul>
         </details>
@@ -360,12 +399,18 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
             {arqSel ? (eVideo(arqSel.nome) ? <video key={arqSel.nome} src={urlImagem(arqSel)} controls playsInline />
               : <img src={urlImagem(arqSel)} alt="" onClick={() => abrirVisualizador(arqSel)} />)
               : tSel ? <CartaoTarefa t={tSel} />
-              : <div className="hf-img-vazio"><b>Your shots appear here</b><span>Write the scene, set the look and press Generate shots.</span></div>}
+              : <div className="hf-img-vazio"><b>Your shots appear here</b><span>Write the scene, set the look and press {unico ? 'Generate video' : 'Generate shots'}.</span></div>}
             {arqSel && <button type="button" className="hf-vid-tela" onClick={() => abrirVisualizador(arqSel)} aria-label="Full screen">⛶</button>}
           </div>
           <div className="hf-cin-planos hf-cinema">
             <div className="hf-cin-planos-topo">
-              <div><b>Shot list</b><span>Every shot keeps the same cast, light and color.{video && ' Each shot is a clip with its own camera move.'}</span></div>
+              <div><b>Shot list</b><span>Every shot keeps the same cast, light and color.{video && (unico ? ' All shots come out as one video, with a cut between them.' : ' Each shot is a clip with its own camera move.')}</span></div>
+              {podeCortes && (
+                <div className="hf-tipo hf-cin-cortes" role="group" aria-label="How the shots come out">
+                  <button type="button" data-ativo={!cortes} aria-pressed={!cortes} onClick={() => setCortes(false)}>One clip per shot</button>
+                  <button type="button" data-ativo={cortes} aria-pressed={cortes} onClick={() => setCortes(true)}>One video with cuts</button>
+                </div>
+              )}
         {/* Teto de 8 planos: o botao da lugar a uma nota (antes sumia sem dizer por que). */}
         {planos.length < 8 ? (
           <button type="button" className="hf-botao-sec hf-mais-plano hf-cin-mais"
@@ -378,12 +423,12 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
                 return (
                   <div key={p.id} className="hf-shot" data-ativo={sel?.id === p.id} onClick={() => setPlanoSel(p.id)}>
                     <span className="hf-shot-num">{i + 1}</span>
-                    <div className="hf-shot-topo"><b>Shot {i + 1}</b>{video && <small>{duracaoDe(p)}.0s</small>}
+                    <div className="hf-shot-topo"><b>Shot {i + 1}</b>{video && !unico && <small>{duracaoDe(p)}.0s</small>}
                       {planos.length > 1 && <button type="button" className="hf-shot-x" aria-label={`Remove shot ${i + 1}`} title={`Remove shot ${i + 1}`}
                         onClick={(e) => { e.stopPropagation(); setPlanos((a) => a.filter((x) => x.id !== p.id)) }}>×</button>}
                     </div>
-                    <div className="hf-shot-img">{miniPlano(p)}
-                {(() => {
+                    <div className="hf-shot-img">{unico ? <img src={foto('enquadramento', p.enquadramento)} alt="" /> : miniPlano(p)}
+                {!unico && (() => {
                   // So os takes do modo atual (fotos no Image, clipes no Video); clicar escolhe qual fica no plano.
                   const lista = (p.takes ?? []).map((id) => tarefa(id)).filter((x): x is Tarefa => !!x)
                     .filter((x) => { const a = x.estado === 'pronto' ? arquivos(x)[0] : undefined; return !a || eVideo(a.nome) === video })
@@ -416,7 +461,7 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
                     </div>
                   </Popup>
                 )}
-                {video && aceitaInicio && (p.inicio || stillDe(p)) && (
+                {video && !unico && aceitaInicio && (p.inicio || stillDe(p)) && (
                   <div className="hf-inicio-plano">
                     {p.semInicio ? (
                       <button type="button" className="hf-botao-sec" onClick={() => mudarPlano(p.id, { semInicio: false })}>
@@ -437,18 +482,18 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
                       <select className="hf-select" value={p.movimento} onChange={(e) => mudarPlano(p.id, { movimento: e.target.value })} aria-label={`Camera move, shot ${i + 1}`}>
                         {MOVIMENTOS.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                       </select></label>
-                    <label className="hf-campo-linha"><span>Length</span>
+                    {!unico && <label className="hf-campo-linha"><span>Length</span>
                       <select className="hf-select" value={duracaoDe(p)} onChange={(e) => mudarPlano(p.id, { duracao: Number(e.target.value) })} aria-label={`Length, shot ${i + 1}`}>
                         {Array.from({ length: dMax - dMin + 1 }, (_, k) => dMin + k).map((n) => <option key={n} value={n}>{n} s</option>)}
-                      </select></label>
+                      </select></label>}
                   </div>
                 )}
                     <input className="hf-campo" value={p.acao} onChange={(e) => mudarPlano(p.id, { acao: e.target.value })}
                       onClick={(e) => e.stopPropagation()} placeholder="What happens in this shot (optional)…" />
-                    <button type="button" className="hf-gerar hf-shoot-plano" disabled={!cena.trim() || !!trabalhando || !!naoInstalado}
+                    {!unico && <button type="button" className="hf-gerar hf-shoot-plano" disabled={!cena.trim() || !!trabalhando || !!naoInstalado}
                       onClick={async (e) => { e.stopPropagation(); setErro(null); setPlanoSel(p.id); try { await gerarPlano(p, !!t) } catch (x) { setErro(mensagem(x)) } }}>
                       {t ? '↻ Reshoot' : '✦ Shoot this one'}
-                    </button>
+                    </button>}
                   </div>
                 )
               })}
@@ -513,9 +558,16 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
           {video ? <>
             <Controle icone="⛶" rotulo="Resolution" valor={escolherDe(resolucoesVideo, resolucao)} aoMudar={setResolucao}
               opcoes={resolucoesVideo.map((x) => ({ id: x, rotulo: x }))} />
-            <Controle icone="◷" rotulo="Length" valor={String(Math.max(dMin, Math.min(dMax, duracao)))} aoMudar={(v) => setDuracao(Number(v))}
-              opcoes={duracoes.map((x) => ({ id: String(x), rotulo: `${x} s` }))} />
-            {(gApi as { sem_audio?: boolean } | undefined)?.sem_audio ? (
+            {unico ? (
+              <Controle icone="◷" rotulo="Total length" valor={String(segCortes)} aoMudar={(v) => setDuracaoCortes(Number(v))}
+                opcoes={Array.from({ length: MAX_SEG_CORTES - minCortes + 1 }, (_, i) => minCortes + i).map((x) => ({ id: String(x), rotulo: `${x} s` }))} />
+            ) : (
+              <Controle icone="◷" rotulo="Length" valor={String(Math.max(dMin, Math.min(dMax, duracao)))} aoMudar={(v) => setDuracao(Number(v))}
+                opcoes={duracoes.map((x) => ({ id: String(x), rotulo: `${x} s` }))} />
+            )}
+            {(gApi as { som_fixo?: boolean } | undefined)?.som_fixo ? (
+              <span className="hf-ctrl hf-ctrl-fixo" title="This model always makes sound with the video"><small>Sound</small><b>🔊 Always on</b></span>
+            ) : (gApi as { sem_audio?: boolean } | undefined)?.sem_audio ? (
               <span className="hf-ctrl hf-ctrl-fixo" title="This model makes silent video"><small>Sound</small><b>🔇 None</b></span>
             ) : (
               <button type="button" className="hf-ctrl hf-ctrl-som" data-ativo={audio} aria-pressed={audio} onClick={() => setAudio((a) => !a)}
@@ -532,9 +584,10 @@ export default function AbaCinema({ modelos: todos, apiModelos = [], apiGeradore
           </>}
           {local && <Avancado valor={ajustes} aoMudar={setAjustes} comPassos={!video}
             nota="Applies to every shot in the list, so light and cast stay the same." />}
-          <BotaoGerar rotulo={trabalhando || `✦ Generate shots (${planos.length})`}
-            est={custoTotal} desligado={!!naoInstalado || !cena.trim() || !!trabalhando} aoClicar={gerarTodos} />
+          <BotaoGerar rotulo={trabalhando || (unico ? `✦ Generate video (${planos.length} shots)` : `✦ Generate shots (${planos.length})`)}
+            est={custoTotal} desligado={!!naoInstalado || !cena.trim() || !!trabalhando || (unico && !numeroCortesOk)} aoClicar={unico ? gerarCortes : gerarTodos} />
         </div>
+        {unico && !numeroCortesOk && <p className="hf-dica" role="status">One video with cuts takes 2 to {MAX_CORTES} shots; you have {planos.length}.</p>}
         {naoInstalado && <AvisoInstalar rotulo={naoInstalado} />}
         {erro && <p className="hf-erro" role="alert">{erro}</p>}
       </div>

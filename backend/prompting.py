@@ -227,6 +227,67 @@ async def diretor(cena: str, enquadramento: str, visual: str, seed: int = 0) -> 
     return _manter_tags(cena, neutralizar(texto, cena)) if texto else ""
 
 
+# Cinema Studio, "One video with cuts" (25/12/2026): o LTX 2.5 faz 2 a 4 tomadas numa geracao so.
+# O LLM escreve cada tomada numa linha numerada; quem liga uma na outra ("A hard cut transitions
+# to...") e a interface (cinema.montarCortes), para nenhum corte depender dele.
+DIRETOR_CORTES = (
+    "You are a film director writing ONE continuous video scene made of {n} shots, for a video model. "
+    "Write exactly {n} lines, one per shot, in order. Start each line with SHOT 1:, SHOT 2: and so on. "
+    "Each line has 30 to 55 words in English, in the present tense. Start it with the framing given for "
+    "that shot (for example: A wide shot shows...), then say who is in it, what they do and the sounds. "
+    "Every shot belongs to the same place, time and light. {quem} "
+    "Describe the light and the look of the image in shot 1 as what it LOOKS like, never as an object: "
+    "never mention cameras, lenses, film stock, brands or crews, and never write about cuts or "
+    "transitions. Keep every person, object, action and spoken line of the scene. If the "
+    "scene is in Portuguese, write in English anyway. Output only the {n} lines."
+)
+
+
+# Sem elenco, a pessoa so continua a mesma depois do corte se o texto repetir como ela e.
+CORTES_SEM_ELENCO = (
+    "In shot 1, introduce each person or animal with hair, clothes and colors (decide them if the scene "
+    "does not say). When they come back in shot 2 or later, write 'the same' plus who they are and repeat "
+    "those details, for example: the same old man with the grey coat. Never write 'the same' in shot 1."
+)
+# Com elenco, quem define a aparencia e a foto: roupa inventada pelo LLM brigaria com ela.
+CORTES_COM_ELENCO = (
+    "{tags} are the names of the people or things in the user's reference pictures, which you cannot see. "
+    "Use the tag itself as the name in every shot where that subject appears, for example: @image1 walks "
+    "in the rain. You do not know what they look like, so never mention their hair, face, age, body or "
+    "clothes, only what they do and feel, and never replace a tag with 'the same', 'the man' or 'the woman'."
+)
+
+
+def separar_tomadas(texto: str, n: int) -> list[str]:
+    """As n tomadas do texto do LLM ("SHOT 1: ..."), ou [] se ele nao escreveu exatamente as n."""
+    partes = re.split(r"(?im)^[\s*#]*shot\s*(\d+)\s*[:.\-]\**\s*", texto)
+    numeros = [int(x) for x in partes[1::2]]
+    tomadas = [" ".join(x.split()).strip('"* ') for x in partes[2::2]]
+    return tomadas if numeros == list(range(1, n + 1)) and all(tomadas) else []
+
+
+async def diretor_cortes(cena: str, planos: list[tuple[str, str]], visual: str, seed: int = 0) -> list[str]:
+    """Uma descricao por tomada. `planos` = (enquadramento, o que acontece) de cada uma."""
+    n = len(planos)
+    lista = "\n".join(f"Shot {i}: {enq or 'free framing'}." + (f" What happens: {acao}" if acao else "")
+                      for i, (enq, acao) in enumerate(planos, 1))
+    tudo = " ".join([cena, *(acao for _, acao in planos)])
+    tags = list(dict.fromkeys(re.findall(r"@image\d+", tudo)))
+    quem = CORTES_COM_ELENCO.format(tags=", ".join(tags)) if tags else CORTES_SEM_ELENCO
+    regra = DIRETOR_CORTES.format(n=n, quem=quem)
+    instrucao = (f"{regra}\n\nLook of the image: {visual or 'natural cinematic look'}\n"
+                 f"Scene: {cena}\n{lista}")
+    saidas = await comfy.executar(
+        workflows.escrever_texto(instrucao, 160 * n, criativo=True, seed=seed))
+    tomadas = separar_tomadas(await comfy.texto_de(saidas) or "", n)
+    # Sem `neutralizar`: aqui a mesma pessoa precisa do mesmo pronome de uma tomada para a outra.
+    # Elenco que sumiu de uma tomada em que foi pedido (ou da cena toda): melhor o texto simples.
+    for (_, acao), t in zip(planos, tomadas):
+        if any(tag not in t for tag in re.findall(r"@image\d+", acao)):
+            return []
+    return tomadas if all(tag in " ".join(tomadas) for tag in tags) else []
+
+
 # 3D render -> Video, botao "Write it for me" (30/10/2026): o leigo digita poucas palavras
 # (ate em portugues) e o modelo de texto local escreve o NOME do elemento e a CENA no formato
 # que funcionou nos testes. O resto da instrucao do quadro o app monta (AbaApps.instrucaoMaquete).

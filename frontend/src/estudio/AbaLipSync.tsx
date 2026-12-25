@@ -28,6 +28,7 @@ const DESCRICOES: Record<string, string> = {
   aurora2: 'Creatify Aurora 2.0: talking or singing from one photo, keeps its framing. 720p, up to 60 s.',
   pruna_avatar: 'Pruna P-Video-2 Pro Avatar: a talking video from one photo and your audio. 1080p, up to 60 s.',
   omnihuman2: 'ByteDance OmniHuman 2.0: a portrait that speaks or sings your audio. The text can direct the scene.',
+  fabric2: 'VEED Fabric 2.0: photo and audio only, made for long takes, up to 5 min. 1080p.',
   fabric_h3: 'VEED Fabric H3: a talking video from one photo; the text directs gestures, emotion and camera. 1080p.',
 }
 

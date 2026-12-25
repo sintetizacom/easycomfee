@@ -102,6 +102,8 @@ REQ = {
     "kandinsky5i": {"vram_min": 12, "vram_rec": 16, "ram_min": 32, "medido": "Estimated from the files (not run here)."},
     # Medido em 22/09/2026 antes de ser removido: 121 s para 5 s em 1280x704,
     # pico ~15,2 GB; 15 s coube no limite (~15,1 GB).
+    "ace_flash": {"vram_min": 8, "vram_rec": 12, "ram_min": 16,
+                  "medido": "Measured on a 16 GB card: a 2-minute song in about 40 s."},
     "ultratex": {"vram_min": 16, "vram_rec": 24, "ram_min": 32,
                  "medido": "Not measured yet: estimated from the file sizes (FLUX.2 Klein base 9B)."},
     "h3troca": {"vram_min": 16, "vram_rec": 24, "ram_min": 64,
@@ -561,6 +563,13 @@ pacote("musica", "Music models", "audio", "Songs with lyrics (YuE2, ACE-Step 1.5
     ("audio_separation", "model_bs_roformer_ep_17_sdr_9.6568.ckpt", DIRETO, None, True, "BS-RoFormer stems (Split into stems)"),
 ])
 
+
+ACF = "Comfy-Org/ACE-Music-V1-Flash"
+pacote("ace_flash", "ACE Music V1 Flash", "audio",
+       "Songs with vocals in 30 languages, or instrumentals, up to 10 min: it writes the score first, then performs it. One file. Needs ComfyUI 0.49. Free for commercial use up to US$ 500,000 in yearly revenue (see the license).",
+       8, ["music (ACE Music Flash)"], [
+    ("checkpoints", "ace_music_v1_flash_int8_convrot.safetensors", ACF, "checkpoints/ace_music_v1_flash_int8_convrot.safetensors", False, "ACE Music V1 Flash (int8)"),
+])
 
 FH = "FastVideo/FastVideo-FastH3-Comfy"
 pacote("fasth3", "FastH3 (MiniMax H3 distilled)", "video",
